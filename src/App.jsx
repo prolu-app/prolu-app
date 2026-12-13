@@ -43,6 +43,7 @@ const AdminCursos = lazy(() => import('./screens/admin/AdminCursos.jsx'))
 const Planos = lazy(() => import('./screens/Planos.jsx'))
 const Projetos = lazy(() => import('./screens/Projetos.jsx'))
 const ProjetoDetalhe = lazy(() => import('./screens/ProjetoDetalhe.jsx'))
+const ProjetoItem = lazy(() => import('./screens/ProjetoItem.jsx'))
 const ContaSuspensa = lazy(() => import('./screens/ContaSuspensa.jsx'))
 
 // enquanto o pedaço de uma tela baixa (fora do AppLayout)
@@ -161,6 +162,7 @@ export default function App() {
         {/* Gestão de Projetos: só por URL direta por enquanto (menu segue "em breve") */}
         <Route path="/projetos" element={<RotaProtegida temAcesso={acesso.projetos}><BloqueioPlano recurso="gestao_projetos"><Projetos /></BloqueioPlano></RotaProtegida>} />
         <Route path="/projetos/:id" element={<RotaProtegida temAcesso={acesso.projetos}><BloqueioPlano recurso="gestao_projetos"><ProjetoDetalhe /></BloqueioPlano></RotaProtegida>} />
+        <Route path="/projetos/:id/itens/:itemId" element={<RotaProtegida temAcesso={acesso.projetos}><BloqueioPlano recurso="gestao_projetos"><ProjetoItem /></BloqueioPlano></RotaProtegida>} />
         {/* /equipe foi substituída pela aba "Equipe" de /configuracoes */}
         <Route path="/equipe" element={<Navigate to="/configuracoes" replace />} />
         <Route path="/configuracoes" element={<RotaProtegida temAcesso={acesso.configuracoes}><Configuracoes /></RotaProtegida>} />

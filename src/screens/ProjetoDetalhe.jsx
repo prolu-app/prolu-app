@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useToast } from '../contexts/ToastContext.jsx'
@@ -7,13 +6,14 @@ import { supabase, supabaseReady } from '../services/supabaseClient.js'
 import { useSomenteLeitura } from '../components/BloqueioPlano.jsx'
 import { PageContainer } from '../components/PageHeader.jsx'
 import Select from '../components/Select.jsx'
-import { SelectDropdown } from '../components/SelectDropdown.jsx'
-import SeletorPessoa, { useEquipe, nomePessoa } from '../components/SeletorPessoa.jsx'
-import { IconBack, IconPlus, IconEdit, IconTrash, IconClose, IconAlert, IconCheck, IconChevronDown, IconChevronRight } from '../components/Icons.jsx'
+import { useEquipe } from '../components/SeletorPessoa.jsx'
+import { IconBack, IconEdit, IconAlert } from '../components/Icons.jsx'
+import ItensTabela from '../components/projetos/ItensTabela.jsx'
+import useItensProjeto from '../components/projetos/useItensProjeto.js'
 import {
-  SITUACOES, STATUS_ITEM, NIVEL_ROTULO, permissoesProjeto, permissoesItem, resumoItens, montarArvore,
-  idsDaSubarvore, itemAtrasado, passaDoPrazo, proximaOrdem, moverItem, rotuloCliente, fmtData, hojeSP,
-  parseValorBR, fmtValorBR,
+  SITUACOES, permissoesProjeto, resumoItens, montarArvore, horasPorItem, fmtHoras,
+  rotuloCliente, fmtData, hojeSP, parseValorBR, fmtValorBR, valorDoCrm, valorDivergeDoCrm,
+  podeVerFinanceiro, montarResumoProjeto,
 } from '../utils/projetos.js'
 import {
   SELECT_PROJETO, msgErro, PillSituacao, CamposProjeto, CampoData, formDoProjeto, linhaDoForm, useClientes,
@@ -23,8 +23,9 @@ import './Projetos.css'
 
 // Gestão de Projetos — detalhe (migration_063). Toda gravação também é
 // conferida no servidor; aqui as ações que o papel não pode fazer somem.
+// Etapas, tarefas e subtarefas: tabela em linha (ItensTabela), editada na
+// própria linha; o nome abre a página do item (/projetos/:id/itens/:itemId).
 
-const SELECT_ITEM = 'id, projeto_id, parent_id, nivel, nome, ordem, data_inicio, prazo, responsavel_id, status, concluido_em, horas_estimadas, created_at'
 const SELECT_FIN = 'projeto_id, valor_fechado, data_fechamento, valor_hora_ref, margem_pct, nf_pct, nf_ativo'
 
 export default function ProjetoDetalhe() {
@@ -34,16 +35,14 @@ export default function ProjetoDetalhe() {
   const toast = useToast()
   const somenteLeitura = useSomenteLeitura()
   const { pessoas } = useEquipe(activeEmpresaId)
+  const { itens, estado: estadoItens, recarregar, atualizar, criar, excluir, mover } = useItensProjeto(id, toast)
 
   const [projeto, setProjeto] = useState(null)
-  const [itens, setItens] = useState([])
   const [fin, setFin] = useState(null)
   const [carregando, setCarregando] = useState(true)
-  const [abertoId, setAbertoId] = useState(null)       // item no drawer
-  const [recolhidos, setRecolhidos] = useState(() => new Set())
-  const [novoEm, setNovoEm] = useState(null)           // 'raiz' | id do pai
   const [editando, setEditando] = useState(false)
   const [editandoFin, setEditandoFin] = useState(false)
+  const [valorCrm, setValorCrm] = useState(undefined) // valor atual do negócio no CRM (só master)
 
   const perm = permissoesProjeto({
     papel: user?.role,
@@ -57,77 +56,65 @@ export default function ProjetoDetalhe() {
   async function carregar() {
     if (!supabaseReady || !id) { setCarregando(false); return }
     setCarregando(true)
-    const [p, i, f] = await Promise.all([
+    const [p, f] = await Promise.all([
       supabase.from('projetos').select(SELECT_PROJETO).eq('id', id).maybeSingle(),
-      supabase.from('projeto_itens').select(SELECT_ITEM).eq('projeto_id', id).order('ordem').order('created_at'),
-      // gestor/comum não leem o financeiro (o servidor devolve vazio)
-      permissoesProjeto({ papel: user?.role }).verFinanceiro
+      // gestor/comum não pedem o financeiro (o servidor também devolve vazio);
+      // prolu_admin só no próprio escritório
+      podeVerFinanceiro({ papel: user?.role, outroEscritorio: !!impersonatedEmpresaId })
         ? supabase.from('projeto_financeiro').select(SELECT_FIN).eq('projeto_id', id).maybeSingle()
         : Promise.resolve({ data: null }),
     ])
-    if (p.error || i.error) toast('Erro ao carregar o projeto')
+    if (p.error) toast('Erro ao carregar o projeto')
     setProjeto(p.data || null)
-    setItens(i.data || [])
     setFin(f.data || null)
     setCarregando(false)
   }
 
+  const outroEscritorio = !!impersonatedEmpresaId
+  const verFin = podeVerFinanceiro({ papel: user?.role, outroEscritorio })
+
+  // Projeto vindo do CRM: o master compara o valor fechado com o valor atual
+  // do negócio (gestor e comum não leem o CRM)
+  const crmLinhaId = verFin ? projeto?.crm_linha_id : null
+  useEffect(() => {
+    setValorCrm(undefined)
+    if (!supabaseReady || !crmLinhaId || !activeEmpresaId) return
+    let vivo = true
+    Promise.all([
+      supabase.from('crm_linhas').select('valores').eq('id', crmLinhaId).maybeSingle(),
+      supabase.from('crm_colunas').select('id').eq('empresa_id', activeEmpresaId).eq('opcoes->>slug', 'valor').maybeSingle(),
+    ]).then(([l, c]) => {
+      if (!vivo || !l.data || !c.data) return
+      setValorCrm(valorDoCrm(l.data.valores?.[c.data.id]))
+    })
+    return () => { vivo = false }
+  }, [crmLinhaId, activeEmpresaId])
+
   const hoje = hojeSP()
   const arvore = useMemo(() => montarArvore(itens), [itens])
   const resumo = useMemo(() => resumoItens(itens, hoje), [itens, hoje])
-  const porId = useMemo(() => new Map(itens.map(i => [i.id, i])), [itens])
-  const pessoaPorId = useMemo(() => new Map(pessoas.map(p => [p.id, p])), [pessoas])
+  const horas = useMemo(() => horasPorItem(itens), [itens])
+  const resumoProjeto = useMemo(
+    () => montarResumoProjeto({
+      papel: user?.role, outroEscritorio, itens, fin,
+      situacao: projeto?.situacao, podeEditarProjeto: perm.editarProjeto,
+    }),
+    [user?.role, outroEscritorio, itens, fin, projeto?.situacao, perm.editarProjeto],
+  )
+  const [mudandoSituacao, setMudandoSituacao] = useState(false)
 
-  // ── gravação dos itens (otimista; volta atrás se o servidor recusar) ──
-
-  async function atualizarItem(itemId, campos) {
-    const antes = porId.get(itemId)
-    if (!antes) return
-    setItens(lista => lista.map(i => (i.id === itemId ? { ...i, ...campos } : i)))
-    const { data, error } = await supabase.from('projeto_itens').update(campos).eq('id', itemId).select(SELECT_ITEM).maybeSingle()
-    if (error || !data) {
-      setItens(lista => lista.map(i => (i.id === itemId ? antes : i)))
-      toast(msgErro(error, 'Não foi possível salvar a alteração'))
-      return
-    }
-    setItens(lista => lista.map(i => (i.id === itemId ? data : i)))
+  // Avisos do Resumo: muda a situação pelo mesmo update da edição do projeto
+  // (o servidor confere a permissão: gatilho projetos_permissao)
+  async function mudarSituacao(situacao) {
+    setMudandoSituacao(true)
+    const { data, error } = await supabase.from('projetos').update({ situacao }).eq('id', id).select(SELECT_PROJETO).maybeSingle()
+    setMudandoSituacao(false)
+    if (error || !data) { toast(msgErro(error, 'Não foi possível alterar a situação do projeto')); return }
+    setProjeto(data)
+    toast(situacao === 'concluido' ? 'Projeto marcado como concluído' : 'Projeto reaberto')
   }
-
-  async function criarItem(parentId, nome) {
-    const irmaos = itens.filter(i => (i.parent_id || null) === (parentId || null))
-    const { data, error } = await supabase
-      .from('projeto_itens')
-      .insert({ projeto_id: id, parent_id: parentId || null, nome, ordem: proximaOrdem(irmaos) })
-      .select(SELECT_ITEM)
-      .single()
-    if (error) { toast(msgErro(error, 'Não foi possível criar o item')); return false }
-    setItens(lista => [...lista, data])
-    if (parentId) setRecolhidos(s => { const n = new Set(s); n.delete(parentId); return n })
-    return true
-  }
-
-  async function excluirItem(itemId) {
-    const { data, error } = await supabase.from('projeto_itens').delete().eq('id', itemId).select('id')
-    if (error || !data?.length) { toast(msgErro(error, 'Não foi possível excluir')); return }
-    const saem = idsDaSubarvore(itens, itemId)
-    setItens(lista => lista.filter(i => !saem.has(i.id)))
-    setAbertoId(null)
-    toast('Excluído')
-  }
-
-  async function mover(itemId, direcao) {
-    const item = porId.get(itemId)
-    const irmaos = itens.filter(i => (i.parent_id || null) === (item.parent_id || null))
-    const mudancas = moverItem(irmaos, itemId, direcao)
-    if (!mudancas.length) return
-    const antes = itens
-    const nova = new Map(mudancas.map(m => [m.id, m.ordem]))
-    setItens(lista => lista.map(i => (nova.has(i.id) ? { ...i, ordem: nova.get(i.id) } : i)))
-    const resultados = await Promise.all(mudancas.map(m =>
-      supabase.from('projeto_itens').update({ ordem: m.ordem }).eq('id', m.id).select('id').maybeSingle()))
-    const falha = resultados.find(r => r.error || !r.data)
-    if (falha) { setItens(antes); toast(msgErro(falha.error, 'Não foi possível reordenar')) }
-  }
+  const hrefItem = useCallback((itemId) => `/projetos/${id}/itens/${itemId}`, [id])
+  const acoes = useMemo(() => ({ atualizar, criar, excluir, mover }), [atualizar, criar, excluir, mover])
 
   // ── telas de estado ──
 
@@ -146,7 +133,6 @@ export default function ProjetoDetalhe() {
   }
 
   const cliente = rotuloCliente(projeto)
-  const itemAberto = abertoId ? porId.get(abertoId) : null
 
   return (
     <PageContainer className="pj-pagina">
@@ -190,88 +176,63 @@ export default function ProjetoDetalhe() {
         )}
       </header>
 
-      {/* Financeiro: só master */}
-      {perm.verFinanceiro && (
-        <section className="pj-fin">
-          <div className="pj-secao-topo">
-            <h2 className="pj-secao-titulo">Financeiro</h2>
-            {perm.editarFinanceiro && (
-              <button className="icon-btn" onClick={() => setEditandoFin(true)} aria-label="Editar financeiro"><IconEdit /></button>
-            )}
-          </div>
-          {fin && (fin.valor_fechado != null || fin.data_fechamento || fin.valor_hora_ref != null || fin.margem_pct != null || fin.nf_ativo) ? (
-            <dl className="pj-fin-grade">
-              <div><dt>Valor fechado</dt><dd>{fin.valor_fechado != null ? fmtValorBR(fin.valor_fechado) : '—'}</dd></div>
-              <div><dt>Fechamento</dt><dd>{fin.data_fechamento ? fmtData(fin.data_fechamento) : '—'}</dd></div>
-              <div><dt>Valor-hora ref.</dt><dd>{fin.valor_hora_ref != null ? fmtValorBR(fin.valor_hora_ref) : '—'}</dd></div>
-              <div><dt>Margem</dt><dd>{fin.margem_pct != null ? `${Number(fin.margem_pct).toLocaleString('pt-BR')}%` : '—'}</dd></div>
-              <div><dt>Nota fiscal</dt><dd>{fin.nf_ativo ? `${Number(fin.nf_pct || 0).toLocaleString('pt-BR')}%` : 'Sem NF'}</dd></div>
-            </dl>
-          ) : (
-            <p className="pj-dica">Nenhum valor registrado. Só o master vê este bloco.</p>
-          )}
-        </section>
-      )}
-
-      {/* Árvore */}
-      <section className="pj-arvore">
-        <div className="pj-secao-topo">
-          <h2 className="pj-secao-titulo">Etapas e tarefas</h2>
-        </div>
-
-        {arvore.length === 0 && novoEm !== 'raiz' && (
-          <div className="pj-vazio pj-vazio-arvore">
-            <p className="pj-vazio-titulo">Nenhuma etapa ainda.</p>
-            <p>{perm.criarEtapa
-              ? 'Comece pelas etapas do projeto (ex.: Estudo preliminar, Anteprojeto, Executivo) e depois as tarefas de cada uma.'
-              : 'As etapas e tarefas do projeto aparecem aqui.'}</p>
+      {/* Resumo: Horas (todos) + Financeiro (só master/prolu_admin no próprio escritório) */}
+      <section className={`pj-fin pj-resumo${resumoProjeto.financeiro ? ' pj-resumo-2' : ''}`} aria-labelledby="pj-resumo-titulo">
+        <h2 className="pj-secao-titulo pj-resumo-titulo" id="pj-resumo-titulo">Resumo</h2>
+        {resumoProjeto.aviso && (
+          <div className="pj-resumo-faixa" role="status">
+            <span>
+              {resumoProjeto.aviso === 'concluir'
+                ? 'Todas as etapas estão concluídas. Marcar projeto como concluído?'
+                : 'Há itens pendentes neste projeto concluído.'}
+            </span>
+            <button type="button" className="btn-cancel pj-resumo-faixa-botao" disabled={mudandoSituacao}
+              onClick={() => mudarSituacao(resumoProjeto.aviso === 'concluir' ? 'concluido' : 'ativo')}>
+              {mudandoSituacao ? 'Salvando…' : resumoProjeto.aviso === 'concluir' ? 'Marcar como concluído' : 'Reabrir projeto'}
+            </button>
           </div>
         )}
-
-        <ul className="pj-nos" role="tree">
-          {arvore.map(etapa => (
-            <No
-              key={etapa.id}
-              no={etapa}
-              prazoPai={projeto.prazo_final}
-              rotuloPai="do projeto"
-              perm={perm}
-              hoje={hoje}
-              pessoaPorId={pessoaPorId}
-              recolhidos={recolhidos}
-              alternar={(nid) => setRecolhidos(s => { const n = new Set(s); n.has(nid) ? n.delete(nid) : n.add(nid); return n })}
-              abrir={setAbertoId}
-              novoEm={novoEm}
-              setNovoEm={setNovoEm}
-              criarItem={criarItem}
-              atualizarItem={atualizarItem}
+        <div className="pj-resumo-areas">
+          <ResumoHoras h={resumoProjeto.horas} />
+          {resumoProjeto.financeiro && (
+            <ResumoFinanceiro
+              fin={resumoProjeto.financeiro.fin}
+              margem={resumoProjeto.financeiro.margem}
+              concluido={resumoProjeto.horas.concluido}
+              podeEditar={perm.editarFinanceiro}
+              onEditar={() => setEditandoFin(true)}
+              valorCrm={valorCrm}
             />
-          ))}
-        </ul>
-
-        {perm.criarEtapa && (
-          novoEm === 'raiz'
-            ? <NovoItemInline nivel={1} onCancelar={() => setNovoEm(null)} onSalvar={(nome) => criarItem(null, nome)} />
-            : <button className="pj-add pj-add-etapa" onClick={() => setNovoEm('raiz')}><IconPlus /> Nova etapa</button>
-        )}
+          )}
+        </div>
       </section>
 
-      {itemAberto && (
-        <ItemDrawer
-          key={itemAberto.id}
-          item={itemAberto}
-          pai={itemAberto.parent_id ? porId.get(itemAberto.parent_id) : null}
-          projeto={projeto}
+      {/* Etapas e tarefas */}
+      <section className="pj-secao-itens" aria-labelledby="pj-itens-titulo">
+        <div className="pj-secao-topo">
+          <h2 className="pj-secao-titulo" id="pj-itens-titulo">Etapas e tarefas</h2>
+        </div>
+        <ItensTabela
+          rotulo="Etapas e tarefas do projeto"
+          raizes={arvore}
           itens={itens}
           perm={perm}
           hoje={hoje}
           pessoas={pessoas}
-          onClose={() => setAbertoId(null)}
-          atualizar={(campos) => atualizarItem(itemAberto.id, campos)}
-          mover={(direcao) => mover(itemAberto.id, direcao)}
-          excluir={() => excluirItem(itemAberto.id)}
+          horas={horas}
+          hrefItem={hrefItem}
+          acoes={acoes}
+          estado={estadoItens}
+          onTentarDeNovo={recarregar}
+          novaRaiz={perm.criarEtapa ? { parentId: null, nivel: 1 } : null}
+          vazio={{
+            titulo: 'Nenhuma etapa ainda.',
+            texto: perm.criarEtapa
+              ? 'Comece pelas etapas do projeto (ex.: Estudo preliminar, Anteprojeto, Executivo) e depois as tarefas de cada uma.'
+              : 'As etapas e tarefas do projeto aparecem aqui.',
+          }}
         />
-      )}
+      </section>
 
       {editando && (
         <EditarProjetoModal
@@ -296,269 +257,142 @@ export default function ProjetoDetalhe() {
   )
 }
 
-// ── Nó da árvore (etapa, tarefa ou subtarefa) ──
+// ── Cartão Resumo ──
 
-function No({ no, prazoPai, rotuloPai, perm, hoje, pessoaPorId, recolhidos, alternar, abrir, novoEm, setNovoEm, criarItem, atualizarItem }) {
-  const pi = permissoesItem(perm, no.nivel)
-  const temFilhos = no.filhos.length > 0
-  const recolhido = recolhidos.has(no.id)
-  const atrasado = itemAtrasado(no, hoje)
-  const foraDoPrazo = passaDoPrazo(no, prazoPai)
-  const resp = no.responsavel_id ? pessoaPorId.get(no.responsavel_id) : null
-  const status = STATUS_ITEM[no.status] || STATUS_ITEM.a_fazer
-  const concluido = no.status === 'concluido'
-  const filhoRotulo = NIVEL_ROTULO[no.nivel + 1]
+const fmtH = (n) => `${fmtHoras(n || 0)} h`
+const fmtPct = (n, casas) => `${Number(n).toLocaleString('pt-BR', casas == null
+  ? { maximumFractionDigits: 2 } : { minimumFractionDigits: casas, maximumFractionDigits: casas })}%`
 
-  return (
-    <li className={`pj-no pj-nivel-${no.nivel}`} role="treeitem" aria-expanded={temFilhos ? !recolhido : undefined}>
-      <div className={`pj-linha${concluido ? ' pj-linha-feita' : ''}`}>
-        {no.nivel < 3 ? (
-          <button
-            className={`pj-seta${temFilhos ? '' : ' pj-seta-vazia'}`}
-            onClick={() => temFilhos && alternar(no.id)}
-            aria-label={recolhido ? 'Mostrar itens' : 'Esconder itens'}
-            tabIndex={temFilhos ? 0 : -1}
-          >
-            {recolhido ? <IconChevronRight /> : <IconChevronDown />}
-          </button>
-        ) : <span className="pj-seta pj-seta-vazia" aria-hidden="true" />}
-
-        <button
-          className={`pj-check${concluido ? ' pj-check-on' : ''}`}
-          disabled={!pi.editarCampos}
-          onClick={() => atualizarItem(no.id, { status: concluido ? 'a_fazer' : 'concluido' })}
-          aria-label={concluido ? 'Marcar como não concluído' : 'Marcar como concluído'}
-          aria-pressed={concluido}
-        >
-          {concluido && <IconCheck />}
-        </button>
-
-        <button className="pj-linha-corpo" onClick={() => abrir(no.id)}>
-          <span className="pj-linha-nome">
-            {no.nivel === 1 && <span className="pj-nivel-rotulo">Etapa</span>}
-            {no.nome}
-          </span>
-          <span className="pj-linha-meta">
-            {no.status !== 'a_fazer' && !concluido && <span className={`pill pill-${status.cor}`}>{status.rotulo}</span>}
-            {atrasado && <span className="pj-chip-atrasado"><IconAlert /> Atrasado</span>}
-            {foraDoPrazo && <span className="pj-chip-aviso" title={`Passa do prazo ${rotuloPai}`}><IconAlert /> Passa do prazo {rotuloPai}</span>}
-            {no.prazo && <span className="pj-linha-prazo">{fmtData(no.prazo)}</span>}
-            <span className={resp ? 'pj-linha-resp' : 'pj-sem-resp'}>{resp ? nomePessoa(resp) : 'Sem responsável'}</span>
-          </span>
-        </button>
-      </div>
-
-      {!recolhido && (temFilhos || novoEm === no.id) && (
-        <ul className="pj-nos" role="group">
-          {no.filhos.map(f => (
-            <No
-              key={f.id}
-              no={f}
-              prazoPai={no.prazo}
-              rotuloPai={no.nivel === 1 ? 'da etapa' : 'da tarefa'}
-              perm={perm}
-              hoje={hoje}
-              pessoaPorId={pessoaPorId}
-              recolhidos={recolhidos}
-              alternar={alternar}
-              abrir={abrir}
-              novoEm={novoEm}
-              setNovoEm={setNovoEm}
-              criarItem={criarItem}
-              atualizarItem={atualizarItem}
-            />
-          ))}
-          {novoEm === no.id && (
-            <li><NovoItemInline nivel={no.nivel + 1} onCancelar={() => setNovoEm(null)} onSalvar={(nome) => criarItem(no.id, nome)} /></li>
+// Horas (todos os papéis). O alerta não depende só da cor: o texto diz
+// "Acima do estimado por X h" / "X h acima do estimado".
+// Concluído: "Diferença" no lugar de "Restam" e o apoio vira "Concluído com…".
+function ResumoHoras({ h }) {
+  if (h.concluido) {
+    const d = h.diferenca
+    return (
+      <div className="pj-resumo-area" role="group" aria-labelledby="pj-resumo-horas">
+        <h3 className="pj-resumo-sub" id="pj-resumo-horas">Horas</h3>
+        <dl className="pj-resumo-nums">
+          {h.temEstimativa && <div><dt>Estimadas</dt><dd>{fmtH(h.estimadas)}</dd></div>}
+          <div><dt>Trabalhadas</dt><dd>{fmtH(h.trabalhadas)}</dd></div>
+          {d && (
+            <div className={d.tipo === 'acima' ? 'pj-resumo-alerta' : d.tipo === 'abaixo' ? 'pj-resumo-positivo' : undefined}>
+              <dt>Diferença</dt>
+              <dd>{d.tipo === 'no' ? 'no estimado' : `${fmtH(d.horas)} ${d.tipo === 'acima' ? 'acima' : 'abaixo'} do estimado`}</dd>
+            </div>
           )}
-        </ul>
-      )}
-
-      {pi.criarFilho && novoEm !== no.id && !recolhido && (
-        <button className={`pj-add pj-add-nivel-${no.nivel + 1}`} onClick={() => setNovoEm(no.id)}>
-          <IconPlus /> {filhoRotulo}
-        </button>
-      )}
-    </li>
-  )
-}
-
-// Campo de nome que aparece no lugar do botão "+": Enter salva e abre o
-// próximo, Esc cancela.
-function NovoItemInline({ nivel, onSalvar, onCancelar }) {
-  const [nome, setNome] = useState('')
-  const [salvando, setSalvando] = useState(false)
-  const ref = useRef(null)
-  useEffect(() => { ref.current?.focus() }, [])
-
-  async function salvar() {
-    const n = nome.trim()
-    if (!n) { onCancelar(); return }
-    setSalvando(true)
-    const ok = await onSalvar(n)
-    setSalvando(false)
-    if (ok) { setNome(''); ref.current?.focus() }
+        </dl>
+        {h.temEstimativa && (
+          <div className={`pj-resumo-barra${h.acima > 0 ? ' pj-resumo-barra-alerta' : ''}`} aria-hidden="true">
+            <span style={{ width: `${h.pctBarra}%` }} />
+          </div>
+        )}
+        <p className="pj-resumo-apoio">
+          {h.temEstimativa
+            ? `Concluído com ${fmtH(h.trabalhadas)} de ${fmtH(h.estimadas)} estimadas`
+            : `Concluído com ${fmtH(h.trabalhadas)} trabalhadas`}
+        </p>
+      </div>
+    )
   }
-
   return (
-    <div className={`pj-novo pj-add-nivel-${nivel}`}>
-      <input
-        ref={ref}
-        className="modal-input"
-        value={nome}
-        maxLength={300}
-        disabled={salvando}
-        placeholder={`Nome da ${NIVEL_ROTULO[nivel].toLowerCase()}`}
-        aria-label={`Nome da nova ${NIVEL_ROTULO[nivel].toLowerCase()}`}
-        onChange={(e) => setNome(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') salvar()
-          if (e.key === 'Escape') { e.stopPropagation(); onCancelar() }
-        }}
-      />
-      <button className="btn-confirm" onClick={salvar} disabled={salvando}>Adicionar</button>
-      <button className="icon-btn" onClick={onCancelar} aria-label="Cancelar"><IconClose /></button>
+    <div className="pj-resumo-area" role="group" aria-labelledby="pj-resumo-horas">
+      <h3 className="pj-resumo-sub" id="pj-resumo-horas">Horas</h3>
+      {h.temEstimativa ? (
+        <>
+          <dl className="pj-resumo-nums">
+            <div><dt>Estimadas</dt><dd>{fmtH(h.estimadas)}</dd></div>
+            <div><dt>Trabalhadas</dt><dd>{fmtH(h.trabalhadas)}</dd></div>
+            {h.acima > 0
+              ? <div className="pj-resumo-alerta"><dt>Acima do estimado</dt><dd>{fmtH(h.acima)}</dd></div>
+              : <div><dt>Restam</dt><dd>{fmtH(h.restam)}</dd></div>}
+          </dl>
+          <div className={`pj-resumo-barra${h.acima > 0 ? ' pj-resumo-barra-alerta' : ''}`} aria-hidden="true">
+            <span style={{ width: `${h.pctBarra}%` }} />
+          </div>
+          <p className={`pj-resumo-apoio${h.acima > 0 ? ' pj-resumo-alerta-texto' : ''}`}>
+            {h.acima > 0
+              ? <><IconAlert /> Acima do estimado por {fmtH(h.acima)} ({h.pct}% das horas estimadas)</>
+              : `${h.pct}% das horas estimadas já usadas`}
+          </p>
+        </>
+      ) : (
+        <>
+          <dl className="pj-resumo-nums">
+            <div><dt>Trabalhadas</dt><dd>{fmtH(h.trabalhadas)}</dd></div>
+          </dl>
+          <p className="pj-resumo-apoio">Sem horas estimadas</p>
+        </>
+      )}
     </div>
   )
 }
 
-// ── Drawer do item ──
+const MSG_MARGEM = {
+  faltaValor: 'Informe o valor fechado para calcular',
+  faltaValorHora: 'Informe o valor-hora para calcular',
+  semHoras: 'Lance horas no projeto para calcular',
+  semHorasTrabalhadas: 'Sem horas trabalhadas lançadas. Lance as horas nas tarefas para calcular.',
+}
+const NOTA_COMPARACAO = { abaixo: 'abaixo da vendida', igual: 'igual à vendida', acima: 'acima da vendida' }
 
-const STATUS_OPCOES = Object.entries(STATUS_ITEM).map(([chave, s]) => ({ chave, value: s.rotulo, color: s.cor }))
-
-function ItemDrawer({ item, pai, projeto, itens, perm, hoje, pessoas, onClose, atualizar, mover, excluir }) {
-  const pi = permissoesItem(perm, item.nivel)
-  const [nome, setNome] = useState(item.nome)
-  const [horas, setHoras] = useState(item.horas_estimadas ?? '')
-  const [confirmar, setConfirmar] = useState(false)
-
-  useEffect(() => {
-    function onKey(e) { if (e.key === 'Escape') onClose() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  const prazoPai = pai ? pai.prazo : projeto.prazo_final
-  const rotuloPai = pai ? (pai.nivel === 1 ? 'da etapa' : 'da tarefa') : 'do projeto'
-  const descendentes = idsDaSubarvore(itens, item.id).size - 1
-  const irmaos = itens.filter(i => (i.parent_id || null) === (item.parent_id || null))
-  const pos = [...irmaos].sort((a, b) => a.ordem - b.ordem || String(a.created_at).localeCompare(String(b.created_at))).findIndex(i => i.id === item.id)
-  const rotulo = NIVEL_ROTULO[item.nivel]
-
-  function salvarNome() {
-    const n = nome.trim()
-    if (!n) { setNome(item.nome); return }
-    if (n !== item.nome) atualizar({ nome: n })
-  }
-
-  function salvarHoras() {
-    const texto = String(horas).trim()
-    const valor = texto === '' ? null : Number(texto.replace(',', '.'))
-    if (valor != null && (!Number.isFinite(valor) || valor < 0 || valor > 100000)) { setHoras(item.horas_estimadas ?? ''); return }
-    if (valor !== (item.horas_estimadas == null ? null : Number(item.horas_estimadas))) atualizar({ horas_estimadas: valor })
-  }
-
-  return createPortal(
-    <>
-      <div className="pj-drawer-scrim" onClick={onClose} aria-hidden="true" />
-      <div className="pj-drawer" role="dialog" aria-modal="true" aria-label={`${rotulo}: ${item.nome}`}>
-        <div className="pj-drawer-cab">
-          <span className="pj-drawer-nivel">{rotulo}{pai ? ` · ${pai.nome}` : ''}</span>
-          <button className="icon-btn" onClick={onClose} aria-label="Fechar"><IconClose /></button>
-        </div>
-
-        <div className="pj-drawer-corpo">
-          <div className="modal-field">
-            <label className="modal-label" htmlFor="pj-item-nome">Nome</label>
-            {pi.renomear ? (
-              <input id="pj-item-nome" className="modal-input" value={nome} maxLength={300}
-                onChange={(e) => setNome(e.target.value)} onBlur={salvarNome}
-                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
-            ) : <div className="pj-estatico">{item.nome}</div>}
-          </div>
-
-          <div className="modal-field">
-            <label className="modal-label">Status</label>
-            {pi.editarCampos ? (
-              <SelectDropdown
-                variant="field"
-                col={{ options: STATUS_OPCOES }}
-                value={STATUS_ITEM[item.status]?.rotulo}
-                onChange={(rotuloEscolhido) => {
-                  const op = STATUS_OPCOES.find(o => o.value === rotuloEscolhido)
-                  if (op && op.chave !== item.status) atualizar({ status: op.chave })
-                }}
-              />
-            ) : <div className="pj-estatico"><span className={`pill pill-${STATUS_ITEM[item.status]?.cor}`}><span className="dot" />{STATUS_ITEM[item.status]?.rotulo}</span></div>}
-            {itemAtrasado(item, hoje) && <div className="pj-chip-atrasado pj-drawer-chip"><IconAlert /> Atrasado</div>}
-            {item.status === 'concluido' && item.concluido_em && (
-              <div className="pj-dica">Concluído em {new Date(item.concluido_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</div>
-            )}
-          </div>
-
-          <div className="pj-campos-2">
-            <CampoData rotulo="Início" value={item.data_inicio} max={item.prazo} disabled={!pi.editarCampos}
-              onChange={(v) => atualizar({ data_inicio: v })} />
-            <CampoData rotulo="Prazo" value={item.prazo} min={item.data_inicio} disabled={!pi.editarCampos}
-              onChange={(v) => atualizar({ prazo: v })} />
-          </div>
-          {passaDoPrazo(item, prazoPai) && (
-            <p className="pj-aviso"><IconAlert /> Passa do prazo {rotuloPai} ({fmtData(prazoPai)}).</p>
-          )}
-
-          <div className="modal-field">
-            <label className="modal-label">Responsável</label>
-            {pi.editarCampos ? (
-              <SeletorPessoa pessoas={pessoas} value={item.responsavel_id} onChange={(v) => atualizar({ responsavel_id: v })} />
-            ) : (
-              <div className="pj-estatico">
-                {item.responsavel_id
-                  ? nomePessoa(pessoas.find(p => p.id === item.responsavel_id)) || 'Pessoa removida da equipe'
-                  : <span className="pj-sem-resp">Sem responsável</span>}
-              </div>
-            )}
-          </div>
-
-          <div className="modal-field">
-            <label className="modal-label" htmlFor="pj-item-horas">Horas estimadas</label>
-            {pi.editarHoras ? (
-              <input id="pj-item-horas" className="modal-input" inputMode="decimal" value={horas}
-                onChange={(e) => setHoras(e.target.value)} onBlur={salvarHoras}
-                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} placeholder="Ex.: 8" />
-            ) : <div className="pj-estatico">{item.horas_estimadas != null ? `${Number(item.horas_estimadas).toLocaleString('pt-BR')} h` : '—'}</div>}
-          </div>
-
-          {pi.reordenar && irmaos.length > 1 && (
-            <div className="modal-field">
-              <label className="modal-label">Posição</label>
-              <div className="pj-mover">
-                <button className="btn-cancel" onClick={() => mover(-1)} disabled={pos <= 0}>
-                  <IconChevronDown className="pj-girar" /> Subir
-                </button>
-                <button className="btn-cancel" onClick={() => mover(1)} disabled={pos >= irmaos.length - 1}>
-                  <IconChevronDown /> Descer
-                </button>
-              </div>
-            </div>
-          )}
-
-          {pi.excluir && (
-            confirmar ? (
-              <div className="pj-confirmar">
-                <p>Excluir {rotulo.toLowerCase()} “{item.nome}”{descendentes > 0 ? ` e ${descendentes} ${descendentes === 1 ? 'item abaixo dela' : 'itens abaixo dela'}` : ''}? Não dá para desfazer.</p>
-                <div className="modal-actions">
-                  <button className="btn-cancel" onClick={() => setConfirmar(false)}>Cancelar</button>
-                  <button className="btn-danger" onClick={excluir}>Excluir</button>
-                </div>
-              </div>
-            ) : (
-              <button className="btn-cancel pj-excluir" onClick={() => setConfirmar(true)}><IconTrash /> Excluir {rotulo.toLowerCase()}</button>
-            )
-          )}
-        </div>
+// Financeiro: só é montado para master/prolu_admin no próprio escritório
+// (montarResumoProjeto devolve financeiro = null para os demais).
+function ResumoFinanceiro({ fin, margem, concluido, podeEditar, onEditar, valorCrm }) {
+  const temDados = fin && (fin.valor_fechado != null || fin.data_fechamento || fin.valor_hora_ref != null || fin.margem_pct != null || fin.nf_ativo)
+  const rotuloMargem = concluido ? 'Margem final' : 'Margem atual (projeção)'
+  return (
+    <div className="pj-resumo-area pj-resumo-fin" role="group" aria-labelledby="pj-resumo-fin">
+      <div className="pj-resumo-sub-linha">
+        <h3 className="pj-resumo-sub" id="pj-resumo-fin">Financeiro</h3>
+        {podeEditar && (
+          <button className="icon-btn" onClick={onEditar} aria-label="Editar financeiro"><IconEdit /></button>
+        )}
       </div>
-    </>,
-    document.body,
+      {temDados ? (
+        <>
+          <dl className="pj-fin-grade pj-resumo-fin-grade">
+            <div><dt>Valor fechado</dt><dd>{fin.valor_fechado != null ? fmtValorBR(fin.valor_fechado) : '—'}</dd></div>
+            <div><dt>Fechamento</dt><dd>{fin.data_fechamento ? fmtData(fin.data_fechamento) : '—'}</dd></div>
+            <div><dt>Valor-hora ref.</dt><dd>{fin.valor_hora_ref != null ? fmtValorBR(fin.valor_hora_ref) : '—'}</dd></div>
+            <div><dt>Nota fiscal</dt><dd>{fin.nf_ativo ? fmtPct(fin.nf_pct || 0) : 'Sem NF'}</dd></div>
+            <div>
+              <dt>Margem vendida</dt>
+              <dd>
+                {fin.margem_pct != null ? fmtPct(fin.margem_pct) : '—'}
+                {margem.estado === 'ok' && margem.vendidaValor != null && <span className="pj-margem-rs">{fmtValorBR(margem.vendidaValor)}</span>}
+              </dd>
+            </div>
+            <div className="pj-margem-atual">
+              <dt>{rotuloMargem}</dt>
+              {margem.estado === 'ok' ? (
+                <dd className={margem.comparacao === 'abaixo' ? 'pj-margem-abaixo' : margem.comparacao ? 'pj-margem-ok' : undefined}>
+                  {fmtPct(margem.pct, 1)}
+                  <span className="pj-margem-rs">{fmtValorBR(margem.valor)}</span>
+                  {margem.comparacao && <span className="pj-margem-nota">{NOTA_COMPARACAO[margem.comparacao]}</span>}
+                </dd>
+              ) : (
+                <dd className="pj-margem-falta">{MSG_MARGEM[margem.estado]}</dd>
+              )}
+            </div>
+          </dl>
+          {margem.estado === 'ok' && (
+            <p className="pj-resumo-apoio">
+              {margem.tipo === 'final'
+                ? `Margem final: calculada com as ${fmtH(margem.horasBase)} trabalhadas e o valor-hora de referência.`
+                : `Margem atual: projeção com o valor-hora de referência e ${fmtH(margem.horasBase)} (a maior entre estimadas e trabalhadas). É uma estimativa.`}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="pj-dica">Nenhum valor registrado. Só o master vê este bloco.</p>
+      )}
+      {valorCrm !== undefined && valorDivergeDoCrm(fin?.valor_fechado, valorCrm) && (
+        <p className="pj-aviso">
+          <IconAlert /> O valor deste negócio no CRM agora é {valorCrm == null ? 'vazio' : fmtValorBR(valorCrm)}; aqui está {fin?.valor_fechado != null ? fmtValorBR(fin.valor_fechado) : 'vazio'}.
+        </p>
+      )}
+    </div>
   )
 }
 

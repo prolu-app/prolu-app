@@ -1,0 +1,273 @@
+/* Tabela de itens (ItensTabela.jsx / ItemLinha.jsx). Prefixo pj- em tudo: o
+   index.css carrega por último e vence empate de classe; por isso as regras
+   que ajustam Select/DatePicker usam 3 classes.
+   Escala de 4/8 px. Altura de linha 44 px = alvo de toque. Hover só enfeita
+   (@media (hover: hover)); nenhuma ação depende dele.
+   Layout pela LARGURA DO QUADRO (container query), não da tela: abaixo de
+   600 px a linha mostra só Nome + Status + Prazo (o resto fica na página do
+   item); acima, todas as colunas, e a tabela rola por dentro se faltar espaço. */
+
+/* Foco discreto e arredondado (mesmo raio dos inputs, --r-sm): borda de 1px
+   cinza média + halo de 3px neutro. Só box-shadow: não muda o tamanho. */
+:root {
+  --pj-anel: inset 0 0 0 1px var(--ink-40), 0 0 0 3px rgba(18, 18, 16, 0.1);
+  --pj-anel-erro: inset 0 0 0 1px var(--red), 0 0 0 3px rgba(224, 84, 84, 0.18);
+}
+
+.pj-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── quadro ── */
+/* superfície branca nas duas variantes:
+   cartão (página do projeto) = mesmo cartão do Financeiro/cabeçalho (raio e sombra)
+   embutida (página do item) = só borda fina de 0,5 px, raio 12, sem sombra */
+.pj-tb-quadro { container-type: inline-size; background: var(--white); overflow: hidden; }
+.pj-tb-cartao { border-radius: var(--r-md); box-shadow: var(--shadow-rest); border: 0; }
+.pj-tb-embutida { border-radius: 12px; box-shadow: none; border: 0.5px solid rgba(18, 18, 16, 0.18); }
+.pj-tb-embutida .pj-tr-cab { background: #f6f6f4; }
+/* folga em cima, embaixo e à direita para o anel de foco; à esquerda 0, para
+   o círculo (marca de 20 px no centro de 44) ficar a 12 px da borda */
+.pj-tb-rolagem { overflow-x: auto; overscroll-behavior-x: contain; padding: 0 4px 4px 0; }
+.pj-tb {
+  --pj-cols: minmax(232px, 1fr) 176px 136px 120px 152px 44px;
+  --pj-passo: 24px; /* recuo por nível */
+  min-width: 840px; font-size: 13px; color: var(--ink);
+}
+
+/* ── linhas ── */
+.pj-tr {
+  display: grid; grid-template-columns: var(--pj-cols); align-items: center;
+  min-height: 44px; border-bottom: 1px solid var(--ink-divider);
+}
+.pj-tb-corpo > .pj-tr:last-child { border-bottom: none; }
+.pj-tr-cab { min-height: 40px; background: transparent; }
+.pj-th {
+  padding: 0 8px; font-family: 'Montserrat', sans-serif; font-size: 12px; font-weight: 600;
+  letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-40); white-space: nowrap;
+}
+.pj-th.pj-td-nome { padding-left: 52px; }
+.pj-th.pj-td-horas { text-align: right; padding-right: 24px; } /* = 4 da célula + 20 das setas: alinha com os números */
+.pj-th-sub { text-transform: none; letter-spacing: 0; font-weight: 500; }
+
+.pj-td { min-width: 0; display: flex; align-items: center; }
+.pj-td-nome { position: relative; padding-left: calc(var(--pj-recuo, 0) * var(--pj-passo)); padding-right: 8px; }
+/* nome logo depois do círculo; a seta logo à direita do nome */
+.pj-td-nome > .pj-cx.pj-nome { flex: 0 1 auto; }
+.pj-td-nome > .pj-grupo-meta { margin-left: auto; }
+/* marca do nível: barrinha vertical à esquerda do círculo (absoluta, não
+   desloca nada). Cores: tokens tint de nível (Projetos.css / abaixo). */
+.pj-tr-n1 { --pj-nv: var(--green-ink); }
+.pj-tr-n2 { --pj-nv: var(--blue-ink); }
+.pj-tr-n3 { --pj-nv: var(--ink-30); }
+.pj-nv-marca {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  left: calc(var(--pj-recuo, 0) * var(--pj-passo) + 5px);
+  width: 3px; height: 14px; border-radius: 99px; background: var(--pj-nv, var(--ink-30)); pointer-events: none;
+}
+.pj-tr-n2 .pj-nv-marca { height: 12px; }
+.pj-tr-n3 .pj-nv-marca { width: 2px; height: 10px; }
+/* subtarefa recuada: linha fina de guia no eixo do círculo da tarefa */
+.pj-tr-guia > .pj-td-nome::before {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(18, 18, 16, 0.12);
+  left: calc((var(--pj-recuo, 1) - 1) * var(--pj-passo) + 22px);
+}
+.pj-td-horas { justify-content: flex-end; padding-right: 4px; }
+.pj-td-acoes { justify-content: center; }
+
+/* etapa = linha de grupo: fundo creme bem claro, negrito, contagem e barra;
+   respiro de 8 px antes de cada etapa (a partir da segunda) */
+.pj-tr-grupo { background: #f8f7f3; }
+.pj-tb-corpo > .pj-tr-grupo:not(:first-child) { margin-top: 8px; border-top: 1px solid rgba(18, 18, 16, 0.1); }
+.pj-tr-grupo .pj-nome { font-weight: 700; font-size: 14px; }
+.pj-tr-n2 .pj-nome, .pj-tr-n3 .pj-nome { font-weight: 400; }
+.pj-tr-novo { background: var(--white); }
+.pj-tr-n3 .pj-nome { font-size: 13px; }
+.pj-tr-feito .pj-nome-texto { color: var(--ink-40); text-decoration: line-through; }
+
+.pj-grupo-meta {
+  flex: none; display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12px; color: var(--ink-40); white-space: nowrap;
+}
+.pj-grupo-prog { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--ink-60); }
+.pj-grupo-barra { width: 40px; height: 4px; background: var(--gray-soft); border-radius: 99px; overflow: hidden; }
+.pj-grupo-barra span { display: block; height: 100%; background: var(--green-deep); border-radius: 99px; }
+
+/* ── caixa editável: o mesmo retângulo exibindo ou editando ── */
+.pj-cx {
+  display: flex; align-items: center; gap: 8px; box-sizing: border-box;
+  width: 100%; height: 44px; min-width: 0; margin: 0; padding: 0 8px;
+  border: 0; border-radius: var(--r-sm); background: transparent; box-shadow: none;
+  font-family: inherit; font-size: 13px; line-height: 1.2; color: var(--ink);
+  text-align: left; text-decoration: none; overflow: hidden;
+}
+button.pj-cx, a.pj-cx { cursor: pointer; }
+.pj-cx:focus-visible { outline: none; box-shadow: var(--pj-anel); }
+.pj-cx-leitura { cursor: default; }
+/* em edição (texto, número): fundo branco, borda fina clara; foco = anel suave */
+input.pj-cx-input, .pj-cx-campo {
+  cursor: text; background: var(--white); outline: none;
+  box-shadow: inset 0 0 0 1px rgba(18, 18, 16, 0.14);
+}
+input.pj-cx-input:focus, .pj-cx-campo:focus-within { box-shadow: var(--pj-anel); }
+.pj-cx-invalido, .pj-cx-invalido:focus-within { box-shadow: var(--pj-anel-erro) !important; }
+/* sem hover (toque): o que é editável mostra uma borda fina */
+@media (hover: none) {
+  .pj-cx-editavel { box-shadow: inset 0 0 0 1px var(--ink-divider); }
+}
+@media (hover: hover) {
+  .pj-cx-editavel:hover, a.pj-nome:hover { background: rgba(18, 18, 16, 0.05); }
+  a.pj-nome:hover .pj-nome-texto { text-decoration: underline; text-underline-offset: 2px; }
+}
+
+/* Select e DatePicker dentro da caixa */
+.sel-gatilho.sel-pj-celula.pj-cx {
+  min-height: 44px; height: 44px; padding: 0 6px 0 8px; gap: 4px;
+  border: 0; border-radius: var(--r-sm); background: transparent; justify-content: space-between;
+}
+.sel-gatilho.sel-pj-celula.pj-cx:focus-visible, .sel-gatilho.sel-pj-celula.pj-cx.aberto { outline: none; box-shadow: var(--pj-anel); }
+.dp-trigger.pj-cx:focus-visible, .dp-trigger.pj-cx.dp-open { outline: none; box-shadow: var(--pj-anel); }
+.sel-gatilho.sel-pj-celula.pj-cx .sel-seta { opacity: 0.6; }
+.sel-gatilho.sel-pj-celula.pj-cx .sel-valor { min-width: 0; }
+.dp-trigger.pj-cx.pj-cx { height: 44px; padding: 0 8px; white-space: normal; }
+.dp-trigger.pj-cx.dp-disabled { opacity: 1; }
+
+/* nome */
+.pj-cx.pj-nome { flex: 1 1 0; width: auto; font-size: 14px; color: var(--ink); }
+.pj-nome-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* seta e círculo: 44×44 de toque */
+.pj-seta {
+  flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; border-radius: var(--r-sm);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+/* toque: a seta volta a ter 44 px de largura */
+@media (pointer: coarse) { .pj-th.pj-td-horas { padding-right: 12px; } }
+.pj-seta svg { width: 14px; height: 14px; stroke: var(--ink-60); stroke-width: 2; fill: none; }
+.pj-seta:focus-visible { outline: none; box-shadow: var(--pj-anel); }
+.pj-seta-vazia { cursor: default; }
+@media (hover: hover) { button.pj-seta:hover { background: rgba(18, 18, 16, 0.05); } }
+
+.pj-circulo {
+  flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; border-radius: var(--r-sm);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.pj-circulo:disabled { cursor: default; }
+/* anel na marca (não na caixa de 44): não é cortado na borda da tabela */
+.pj-circulo:focus-visible { outline: none; box-shadow: none; }
+.pj-circulo:focus-visible .pj-circulo-marca { box-shadow: 0 0 0 3px rgba(18, 18, 16, 0.14); border-color: var(--ink-60); }
+.pj-circulo-marca {
+  width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--ink-30); background: var(--white);
+  display: flex; align-items: center; justify-content: center; transition: background 0.12s, border-color 0.12s;
+}
+.pj-circulo-on .pj-circulo-marca { background: var(--green); border-color: var(--green-deep); }
+.pj-circulo-marca svg { width: 12px; height: 12px; stroke: var(--ink); stroke-width: 3; fill: none; }
+.pj-circulo:disabled .pj-circulo-marca { opacity: 0.6; }
+.pj-circulo-fantasma .pj-circulo-marca { border-style: dashed; }
+@media (hover: hover) { .pj-circulo:not(:disabled):hover .pj-circulo-marca { border-color: var(--ink-60); } }
+
+/* status, pessoa, prazo, horas */
+.pill.pj-pill { padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+.pj-cel-vazia { color: var(--ink-30); }
+.pj-prazo { display: inline-flex; flex-direction: column; justify-content: center; line-height: 1.2; white-space: nowrap; }
+.pj-prazo-atrasado .pj-prazo-data { color: var(--red); font-weight: 600; }
+.pj-prazo-rotulo { font-size: 12px; font-weight: 600; color: var(--red); }
+.pj-d-curta { display: none; }
+
+/* horas: número à direita; 20 px reservados para as setas nos dois modos
+   (exibindo e editando), então o número não pula ao editar */
+.pj-cx.pj-cx-num {
+  position: relative; width: 64px; flex: none; padding-right: 20px;
+  justify-content: flex-end; font-variant-numeric: tabular-nums; text-align: right;
+}
+.pj-hr-input {
+  flex: 1 1 auto; min-width: 0; width: 100%; margin: 0; padding: 0; border: 0; outline: none; background: transparent;
+  font: inherit; color: inherit; text-align: inherit; letter-spacing: inherit;
+}
+.pj-hr-setas, .pj-hr-dica {
+  position: absolute; top: 50%; right: 2px; transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.pj-hr-setas button {
+  width: 18px; height: 16px; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; color: var(--ink-60);
+}
+.pj-hr-setas svg, .pj-hr-dica svg { width: 9px; height: 6px; stroke: currentColor; stroke-width: 1.6; fill: none; }
+/* dica (modo exibição): mesmas posições e tamanhos das setas do campo, e
+   clicáveis — o clique cai no botão, que lê data-passo e já aplica o passo */
+.pj-hr-dica { color: var(--ink-40); opacity: 0; transition: opacity 0.12s; }
+.pj-hr-dica > span { width: 18px; height: 16px; border-radius: 4px; display: flex; align-items: center; justify-content: center; }
+.pj-cx-editavel:focus-visible .pj-hr-dica { opacity: 1; }
+@media (hover: hover) {
+  .pj-cx-editavel:hover .pj-hr-dica { opacity: 1; }
+  .pj-hr-setas button:hover, .pj-hr-dica > span:hover { background: var(--cream); color: var(--ink); }
+}
+/* toque: sem setas, teclado numérico; o espaço delas sai nos dois modos */
+@media (pointer: coarse) {
+  .pj-hr-setas, .pj-hr-dica { display: none; }
+  .pj-cx.pj-cx-num { padding-right: 8px; }
+}
+/* com unidade ("4 h"): número à esquerda e a unidade colada */
+.pj-cx.pj-cx-unid { justify-content: flex-start; text-align: left; gap: 0; }
+.pj-cx-unid .pj-hr-input { flex: none; width: auto; max-width: calc(100% - 1.5em); }
+.pj-unid { margin-left: 0.22em; font-weight: 500; color: var(--ink-60); }
+.pj-horas-sep { color: var(--ink-30); padding: 0 2px; }
+
+.pj-cx.pj-mais { width: 44px; justify-content: center; padding: 0; }
+.pj-mais svg { width: 18px; height: 18px; fill: var(--ink-60); stroke: none; }
+@media (hover: hover) { .pj-cx.pj-mais:hover { background: rgba(18, 18, 16, 0.05); } }
+
+/* ── menu ⋯ ── */
+.pj-menu {
+  position: fixed; z-index: 300; min-width: 208px; padding: 4px;
+  background: var(--white); border-radius: var(--r-md); box-shadow: var(--shadow-pop);
+  display: flex; flex-direction: column; animation: pjMenuIn 0.12s ease-out;
+}
+@keyframes pjMenuIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.pj-menu-item {
+  min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none; cursor: pointer;
+  font-family: inherit; font-size: 14px; color: var(--ink); text-align: left;
+}
+.pj-menu-item:focus { outline: none; background: var(--cream); }
+.pj-menu-item:focus-visible { box-shadow: inset 0 0 0 1px var(--ink-40); }
+.pj-menu-perigo { color: var(--red); }
+@media (hover: hover) { .pj-menu-item:hover { background: var(--cream); } }
+
+/* ── confirmação ── */
+.modal.pj-confirmar-modal .modal-title { margin: 0 0 8px; font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+.pj-confirmar-modal .pj-confirmar-texto { font-size: 14px; line-height: 1.5; color: var(--ink-60); margin: 0; }
+
+/* ── "+ Tarefa" e avisos ── */
+.pj-td-novo, .pj-td-aviso { grid-column: 1 / -1; }
+.pj-add-linha {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 16px; margin-left: 0; /* + no eixo do círculo */
+  border: 0; border-radius: var(--r-sm); background: none; cursor: pointer;
+  font-family: inherit; font-size: 13px; color: var(--ink-40);
+}
+.pj-add-linha svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2; fill: none; }
+.pj-add-linha:focus-visible { outline: none; box-shadow: var(--pj-anel); color: var(--ink); }
+.pj-tr-novo-raiz .pj-add-linha { font-weight: 600; color: var(--ink-60); }
+@media (hover: hover) { .pj-add-linha:hover { color: var(--ink); background: rgba(18, 18, 16, 0.04); } }
+.pj-td-novo .pj-cx.pj-nome { max-width: 480px; }
+
+.pj-td-aviso {
+  flex-direction: column; justify-content: center; gap: 4px; padding: 32px 16px;
+  text-align: center; font-size: 14px; line-height: 1.5; color: var(--ink-60);
+}
+.pj-tb-vazio-titulo { font-weight: 700; color: var(--ink); }
+.pj-tentar { font-size: 14px; min-height: 44px; }
+
+/* ── quadro estreito: Nome + Status + Prazo ── */
+@container (max-width: 599px) {
+  .pj-tb { --pj-cols: minmax(0, 1fr) 92px 64px; min-width: 0; }
+  .pj-td-resp, .pj-td-horas, .pj-td-acoes { display: none; }
+  .pj-th.pj-td-nome { padding-left: 52px; }
+  .pj-tb { --pj-passo: 12px; }
+  .pj-td-nome { padding-right: 0; }
+  .pj-grupo-contagem, .pj-grupo-barra { display: none; }
+  .pj-grupo-meta { padding-right: 4px; }
+  .sel-gatilho.sel-pj-celula.pj-cx { padding: 0 2px 0 4px; }
+  .sel-gatilho.sel-pj-celula.pj-cx .sel-seta { display: none; }
+  .pill.pj-pill { padding: 4px 8px; }
+  .dp-trigger.pj-cx.pj-cx { padding: 0 4px; }
+  .pj-d-longa { display: none; }
+  .pj-d-curta { display: inline; }
+}

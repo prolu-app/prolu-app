@@ -1,0 +1,10 @@
+/* SeletorPessoa: bolinha com inicial (ou foto) em cada opção e no valor */
+.sp-pessoa { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.sp-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-avatar {
+  flex: none; box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%; object-fit: cover;
+  background: var(--cream); color: var(--ink-60); font-size: 12px; font-weight: 600; letter-spacing: -0.02em;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.sp-avatar-vazio { background: transparent; border: 1.5px dashed var(--ink-30); }
+.sel-opcao .sp-avatar { background: var(--gray-soft); }

@@ -176,3 +176,21 @@ export const IconSparkle = (p) => (
 export const IconUpgrade = (p) => (
   <svg viewBox="0 0 24 24" {...p}><circle cx="12" cy="12" r="9" /><path d="M8 12l4-4 4 4M12 8v8" /></svg>
 )
+// Menu de ações (⋯)
+export const IconMore = (p) => (
+  <svg viewBox="0 0 24 24" {...p}><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+)
+export const IconClock = (p) => (
+  <svg viewBox="0 0 24 24" {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+)
+// Níveis da Gestão de Projetos: etapa (pasta), tarefa (caixa de seleção),
+// subtarefa (seta curvada para dentro)
+export const IconPasta = (p) => (
+  <svg viewBox="0 0 24 24" {...p}><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" /></svg>
+)
+export const IconCaixaSelecao = (p) => (
+  <svg viewBox="0 0 24 24" {...p}><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>
+)
+export const IconSubitem = (p) => (
+  <svg viewBox="0 0 24 24" {...p}><path d="M6 4v7a4 4 0 004 4h9M15 11l4 4-4 4" /></svg>
+)

@@ -20,7 +20,7 @@ import './Projetos.css'
 // Gestor/comum não recebem projetos arquivados do servidor.
 
 export const SELECT_PROJETO =
-  'id, nome, nome_oficial, cliente_id, cliente_nome, cidade, tags, origem, situacao, data_inicio, prazo_final, created_at, clientes(nome)'
+  'id, nome, nome_oficial, cliente_id, cliente_nome, cidade, tags, origem, crm_linha_id, situacao, data_inicio, prazo_final, created_at, clientes(nome)'
 
 // Mensagem de erro do servidor: os gatilhos da 063 já falam português
 export function msgErro(error, padrao) {

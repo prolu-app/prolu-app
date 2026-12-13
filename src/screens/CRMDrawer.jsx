@@ -2,6 +2,9 @@ import { useState, useEffect, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '../contexts/ToastContext.jsx'
+import { useAuth } from '../contexts/AuthContext.jsx'
+import { useConta } from '../contexts/ContaContext.jsx'
+import { AvisoPlano } from '../components/BloqueioPlano.jsx'
 import { supabase, supabaseReady } from '../services/supabaseClient.js'
 import { IconClose, IconPlus, IconTrash, IconCopy } from '../components/Icons.jsx'
 import { SelectDropdown } from '../components/SelectDropdown.jsx'
@@ -9,6 +12,7 @@ import { DatePicker } from '../components/DatePicker.jsx'
 import { carregarCalculoPrecificacao } from '../hooks/usePrecificacaoCalculo.js'
 import { duplicarPrecificacao } from '../utils/duplicar.js'
 import { formatarTelefone, mascaraTelefone, telefoneParaSalvar } from '../utils/telefone.js'
+import { STATUS_FECHADO, ordenarPrecificacoes, paramsCriarDoCrm } from '../utils/projetos.js'
 import './CRMDrawer.css'
 
 function fmtDateTime(iso) {
@@ -233,6 +237,84 @@ function DrawerField({ col, value, onChange, onAddOption, clientes, activeEmpres
   )
 }
 
+function fmtDia(iso) {
+  return iso ? new Date(iso).toLocaleDateString('pt-BR') : ''
+}
+
+// Modal compacto: nome do projeto + precificação de origem (ou sem etapas).
+// O servidor (projeto_criar_da_precificacao, migration_064) valida tudo e,
+// se o negócio já tiver projeto, devolve o existente.
+function CriarProjetoModal({ linhaId, nomeInicial, precificacoes, carregandoPrecif, onClose, onCriado }) {
+  const toast = useToast()
+  const lista = useMemo(() => ordenarPrecificacoes(precificacoes), [precificacoes])
+  const [nome, setNome] = useState(nomeInicial)
+  const [escolha, setEscolha] = useState(() => lista[0]?.id || 'sem')
+  const [salvando, setSalvando] = useState(false)
+
+  // a lista pode chegar depois de abrir: marca a mais recente
+  useEffect(() => { if (escolha === 'sem' && lista[0]) setEscolha(lista[0].id) }, [lista[0]?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Escape fecha só o modal (captura antes do Escape da gaveta)
+  useEffect(() => {
+    function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); if (!salvando) onClose() } }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [salvando, onClose])
+
+  async function criar() {
+    if (salvando) return
+    setSalvando(true)
+    const { data, error } = await supabase.rpc('projeto_criar_da_precificacao', paramsCriarDoCrm({ linhaId, escolha, nome }))
+    setSalvando(false)
+    if (error || !data) {
+      toast(['P0001', '42501'].includes(error?.code) && error.message ? error.message : 'Não foi possível criar o projeto')
+      return
+    }
+    toast('Projeto criado')
+    onCriado(data)
+  }
+
+  return (
+    <div className="modal-overlay" style={{ zIndex: 100 }} onClick={e => { if (e.target === e.currentTarget && !salvando) onClose() }}>
+      <div className="modal drp-modal" role="dialog" aria-modal="true" aria-labelledby="drp-titulo">
+        <div className="modal-title" id="drp-titulo">Criar projeto</div>
+        <div className="modal-field">
+          <label className="modal-label" htmlFor="drp-nome">Nome do projeto</label>
+          <input id="drp-nome" className="modal-input" maxLength={200} value={nome}
+            onChange={e => setNome(e.target.value)} placeholder="Nome do cliente" />
+        </div>
+        <fieldset className="drp-opcoes">
+          <legend className="modal-label">Etapas e tarefas</legend>
+          {carregandoPrecif && <div className="dr-comment-empty">Carregando precificações…</div>}
+          {lista.map((p, i) => (
+            <label key={p.id} className={`drp-opcao${escolha === p.id ? ' drp-opcao-on' : ''}`}>
+              <input type="radio" name="drp-escolha" checked={escolha === p.id} onChange={() => setEscolha(p.id)} />
+              <span className="drp-opcao-texto">
+                <span className="drp-opcao-nome">{p.nome}</span>
+                <span className="drp-opcao-meta">{fmtDia(p.created_at)}{i === 0 ? ' · mais recente' : ''}</span>
+              </span>
+            </label>
+          ))}
+          <label className={`drp-opcao${escolha === 'sem' ? ' drp-opcao-on' : ''}`}>
+            <input type="radio" name="drp-escolha" checked={escolha === 'sem'} onChange={() => setEscolha('sem')} />
+            <span className="drp-opcao-texto">
+              <span className="drp-opcao-nome">Sem etapas</span>
+              <span className="drp-opcao-meta">Projeto vazio; as etapas são criadas depois</span>
+            </span>
+          </label>
+        </fieldset>
+        <p className="drp-dica">Cliente, cidade, valor e data de fechamento são copiados do CRM: mudar o CRM depois não muda o projeto.</p>
+        <div className="modal-actions">
+          <button className="btn-cancel" type="button" onClick={onClose} disabled={salvando}>Cancelar</button>
+          <button className="btn-primary" type="button" onClick={criar} disabled={salvando || carregandoPrecif}>
+            {salvando ? 'Criando…' : 'Criar projeto'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function CRMDrawer({ row, columns, onClose, onSave, onUpdateCell, onAddOption, onDelete, clientes, user, activeEmpresaId, onClientCreate, isNew }) {
   const navigate = useNavigate()
   const toast = useToast()
@@ -253,9 +335,16 @@ export default function CRMDrawer({ row, columns, onClose, onSave, onUpdateCell,
   const [origemForm, setOrigemForm] = useState(null)
   const [fichas, setFichas] = useState([])
   const listRef = useRef(null)
+  // Projeto criado a partir deste negócio (migration_064): undefined = carregando
+  const [projetoId, setProjetoId] = useState(undefined)
+  const [criandoProjeto, setCriandoProjeto] = useState(false)
+  const { impersonatedEmpresaId } = useAuth()
+  const { planoLibera } = useConta()
 
   const clienteCol = columns.find(c => c.slug === 'cliente')
   const titulo = (clienteCol ? row[clienteCol.id] : null) || 'Sem nome'
+  const statusCol = columns.find(c => c.slug === 'status')
+  const fechado = !!statusCol && row[statusCol.id] === STATUS_FECHADO
 
   // Escape fecha o drawer
   useEffect(() => {
@@ -299,19 +388,29 @@ export default function CRMDrawer({ row, columns, onClose, onSave, onUpdateCell,
     setPrecifLoading(true)
     supabase
       .from('precificacoes')
-      .select('id, nome, valor_hora, margem_pct, nf_pct, nf_ativo')
+      .select('id, nome, created_at, valor_hora, margem_pct, nf_pct, nf_ativo')
       .eq('crm_linha_id', row.id)
       .order('created_at', { ascending: false })
       .then(async ({ data }) => {
         const lista = data || []
         const comCalculo = await Promise.all(lista.map(async (p) => {
           const calc = await carregarCalculoPrecificacao(p.id, p)
-          return { id: p.id, nome: p.nome, totalHoras: calc?.totalHoras ?? null, valorFinal: calc?.valorFinal ?? null }
+          return { id: p.id, nome: p.nome, created_at: p.created_at, totalHoras: calc?.totalHoras ?? null, valorFinal: calc?.valorFinal ?? null }
         }))
         setPrecificacoes(comCalculo)
         setPrecifLoading(false)
       })
   }, [row?.id])
+
+  // Um negócio tem no máximo um projeto (índice único no banco)
+  useEffect(() => {
+    setProjetoId(undefined)
+    if (!supabaseReady || !row?.id || isNew || row.id.startsWith('r')) { setProjetoId(null); return }
+    let vivo = true
+    supabase.from('projetos').select('id').eq('crm_linha_id', row.id).maybeSingle()
+      .then(({ data }) => { if (vivo) setProjetoId(data?.id || null) })
+    return () => { vivo = false }
+  }, [row?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function novaPrecificacao() {
     if (!supabaseReady || !activeEmpresaId) return
@@ -418,6 +517,16 @@ export default function CRMDrawer({ row, columns, onClose, onSave, onUpdateCell,
           </div>
         </div>
       )}
+      {criandoProjeto && (
+        <CriarProjetoModal
+          linhaId={row.id}
+          nomeInicial={titulo === 'Sem nome' ? '' : titulo}
+          precificacoes={precificacoes}
+          carregandoPrecif={precifLoading}
+          onClose={() => setCriandoProjeto(false)}
+          onCriado={(id) => { setProjetoId(id); setCriandoProjeto(false); navigate(`/projetos/${id}`) }}
+        />
+      )}
       <div className="drawer-scrim" onClick={onClose} aria-hidden="true" />
       <div className="crm-drawer" role="dialog" aria-modal="true" aria-label={titulo}>
 
@@ -451,6 +560,29 @@ export default function CRMDrawer({ row, columns, onClose, onSave, onUpdateCell,
               />
             ))}
           </div>
+
+          {/* Projeto — só em negócio Fechado; criar é manual e só do master */}
+          {!isNew && (fechado || projetoId) && projetoId !== undefined && (
+            <div className="drp-secao">
+              <div className="dr-section-title">Projeto</div>
+              {projetoId ? (
+                <button className="btn-primary drp-btn" type="button" onClick={() => navigate(`/projetos/${projetoId}`)}>
+                  Abrir projeto
+                </button>
+              ) : impersonatedEmpresaId ? (
+                <div className="dr-comment-empty">Nenhum projeto criado para este negócio.</div>
+              ) : planoLibera('gestao_projetos') ? (
+                <button className="btn-primary drp-btn" type="button" onClick={() => setCriandoProjeto(true)}>
+                  <IconPlus /> Criar projeto
+                </button>
+              ) : (
+                <>
+                  <button className="btn-primary drp-btn" type="button" disabled><IconPlus /> Criar projeto</button>
+                  <AvisoPlano recurso="gestao_projetos" />
+                </>
+              )}
+            </div>
+          )}
 
           {/* Histórico — não faz sentido antes do registro existir no banco */}
           {!isNew && (

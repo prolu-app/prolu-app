@@ -6,4 +6,5 @@ dist
 *.log
 .vercel
 supabase/.temp
+scripts/_import_melina/
 scripts/_backup_minha_pagina/

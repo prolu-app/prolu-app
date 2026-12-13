@@ -1,0 +1,64 @@
+/* Atividade do item (Atividade.jsx): caixa de comentário, filtro, lista de
+   comentários e histórico. Escala de 4/8 px; rótulos 12 px; texto 14 px. */
+
+/* caixa de novo comentário: bolinha + botão que vira o editor */
+.pj-at-novo { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.pj-at-novo > .sp-avatar, .pj-at-com > .sp-avatar { width: 32px; height: 32px; margin-top: 6px; font-size: 12px; }
+.pj-at-novo-corpo { flex: 1; min-width: 0; }
+.pj-at-novo-btn {
+  display: block; width: 100%; min-height: 44px; padding: 0 12px; text-align: left; cursor: text;
+  border: 1px solid rgba(18, 18, 16, 0.14); border-radius: var(--r-sm); background: var(--white);
+  font-family: inherit; font-size: 14px; color: var(--ink-40);
+}
+.pj-at-novo-btn:focus-visible { outline: none; border-color: var(--ink-40); box-shadow: 0 0 0 3px rgba(18, 18, 16, 0.1); }
+@media (hover: hover) { .pj-at-novo-btn:hover { border-color: rgba(18, 18, 16, 0.28); } }
+
+/* filtro Tudo | Comentários | Histórico */
+.pj-at-filtro { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 99px; background: var(--cream); max-width: 100%; }
+.pj-at-filtro-btn {
+  min-height: 36px; padding: 0 12px; border: 0; border-radius: 99px; background: none; cursor: pointer;
+  font-family: inherit; font-size: 13px; font-weight: 600; color: var(--ink-60); white-space: nowrap;
+}
+.pj-at-filtro-on { background: var(--white); color: var(--ink); box-shadow: var(--shadow-rest); }
+.pj-at-filtro-btn:focus-visible { outline: none; box-shadow: var(--pj-anel, inset 0 0 0 1px var(--ink-40), 0 0 0 3px rgba(18, 18, 16, 0.1)); }
+@media (pointer: coarse) { .pj-at-filtro-btn { min-height: 44px; } }
+
+.pj-at-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+
+/* comentário: bolinha, nome em negrito + data, corpo em bloco claro */
+.pj-at-com { display: flex; align-items: flex-start; gap: 12px; }
+.pj-at-com-corpo { flex: 1; min-width: 0; }
+.pj-at-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-height: 24px; margin-top: 4px; }
+.pj-at-nome { font-size: 14px; font-weight: 700; color: var(--ink); }
+.pj-at-nome-migrada { font-weight: 600; color: var(--ink-60); }
+.pj-at-quando { font-size: 12px; color: var(--ink-40); white-space: nowrap; }
+.pj-at-editado { font-style: italic; }
+.pj-at-bloco { margin-top: 4px; padding: 12px; border-radius: var(--r-sm); background: #f7f6f2; }
+.pj-nt-leitura.pj-at-texto { border: 0; padding: 0; background: none; border-radius: 0; }
+.pj-at-acoes { display: flex; gap: 4px; margin-left: -8px; }
+.pj-at-acao {
+  min-height: 44px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; cursor: pointer;
+  font-family: inherit; font-size: 12px; font-weight: 600; color: var(--ink-60); text-decoration: underline;
+  text-decoration-color: var(--ink-30); text-underline-offset: 3px;
+}
+.pj-at-acao:focus-visible { outline: none; box-shadow: var(--pj-anel, inset 0 0 0 1px var(--ink-40), 0 0 0 3px rgba(18, 18, 16, 0.1)); }
+@media (hover: hover) { .pj-at-acao:hover { color: var(--ink); } }
+@media (pointer: fine) { .pj-at-acao { min-height: 32px; } }
+
+/* histórico: uma linha leve, sem bloco */
+.pj-at-log { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 0 0 0 6px; font-size: 13px; color: var(--ink-60); }
+.pj-at-log-bola { flex: none; display: inline-flex; }
+.pj-at-log-bola .sp-avatar { width: 24px; height: 24px; font-size: 12px; }
+.pj-at-log-texto { min-width: 0; overflow-wrap: anywhere; }
+.pj-at-log-texto strong { color: var(--ink); font-weight: 600; }
+
+/* estados */
+.pj-at-aviso { margin: 0; padding: 12px 0; font-size: 14px; color: var(--ink-40); }
+.pj-at-esqueleto { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; }
+.pj-at-esqueleto span { display: block; height: 16px; border-radius: 8px; background: var(--gray-soft); animation: pj-at-pulso 1.2s ease-in-out infinite; }
+.pj-at-esqueleto span:nth-child(1) { width: 70%; }
+.pj-at-esqueleto span:nth-child(2) { width: 90%; }
+.pj-at-esqueleto span:nth-child(3) { width: 50%; }
+@keyframes pj-at-pulso { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .pj-at-esqueleto span { animation: none; } }
+.pj-at-mais { display: block; min-height: 44px; margin: 16px auto 0; padding: 0 16px; }

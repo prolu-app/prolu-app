@@ -40,6 +40,8 @@ export function DatePicker({
   min,
   max,
   renderValue,
+  onClear,     // opcional: botão "Limpar" no calendário (só com valor)
+  ariaLabel,
 }) {
   const [open, setOpen] = useState(false)
   const [viewYear, setViewYear] = useState(() => {
@@ -50,6 +52,7 @@ export function DatePicker({
   })
   const [calPos, setCalPos] = useState({ top: 0, left: 0 })
   const triggerRef = useRef(null)
+  const calRef = useRef(null)
   const today = todayISO()
 
   useEffect(() => {
@@ -68,10 +71,27 @@ export function DatePicker({
     setOpen(true)
   }
 
+  // Esc fecha e devolve o foco ao campo; ao abrir, o foco vai para o dia
+  // escolhido (ou hoje, ou o primeiro) para dar para navegar com Tab
+  useEffect(() => {
+    if (!open) return
+    function onKey(e) {
+      if (e.key !== 'Escape') return
+      e.preventDefault(); e.stopPropagation()
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
+    document.addEventListener('keydown', onKey, true)
+    const alvo = calRef.current?.querySelector('.dp-selected, .dp-today, .dp-day:not(.dp-day-off)')
+    alvo?.focus()
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [open])
+
   function selectDay(day) {
     const iso = toISO(new Date(viewYear, viewMonth, day))
     onChange(iso)
     setOpen(false)
+    triggerRef.current?.focus()
   }
 
   function prevMonth() {
@@ -100,6 +120,9 @@ export function DatePicker({
         className={`dp-trigger${open ? ' dp-open' : ''}${disabled ? ' dp-disabled' : ''} ${className}`.trim()}
         onClick={openCal}
         disabled={disabled}
+        aria-label={ariaLabel}
+        aria-haspopup="dialog"
+        aria-expanded={open}
       >
         {renderValue
           ? renderValue(value)
@@ -113,7 +136,10 @@ export function DatePicker({
         <>
           <div className="dp-scrim" onClick={() => setOpen(false)} />
           <div
+            ref={calRef}
             className="dp-calendar"
+            role="dialog"
+            aria-label={ariaLabel || 'Escolher data'}
             style={{ top: calPos.top, left: calPos.left }}
             onClick={e => e.stopPropagation()}
           >
@@ -145,6 +171,11 @@ export function DatePicker({
                 )
               })}
             </div>
+            {onClear && value && (
+              <button type="button" className="dp-limpar" onClick={() => { onClear(); setOpen(false); triggerRef.current?.focus() }}>
+                Limpar data
+              </button>
+            )}
           </div>
         </>,
         document.body,

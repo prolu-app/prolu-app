@@ -97,3 +97,12 @@
 .dp-day.dp-selected              { background: var(--ink) !important; color: var(--white) !important; font-weight: 600; }
 .dp-day.dp-day-off               { opacity: 0.25; cursor: default; }
 .dp-day.dp-day-off:hover         { background: none; }
+
+/* Botão "Limpar data" (prop onClear) */
+.dp-limpar {
+  display: block; width: 100%; margin-top: 8px; min-height: 36px;
+  border: none; border-radius: 8px; background: var(--cream); cursor: pointer;
+  font-family: inherit; font-size: 13px; color: var(--ink-60);
+}
+.dp-limpar:hover { color: var(--ink); }
+.dp-limpar:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }

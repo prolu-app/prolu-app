@@ -132,6 +132,8 @@ export function permissoesProjeto({ papel, arquivado = false, somenteLeitura = f
     editarNomeOficial: grava && master,
     arquivarProjeto: grava && master,
     editarFinanceiro: grava && master,
+    // horas ESTIMADAS: só master/prolu_admin (gatilho projeto_itens_2_estimadas, migration_066)
+    editarEstimadas: grava && master,
     // etapa (nível 1)
     criarEtapa: itens,
     renomearEtapa: itens,
@@ -153,10 +155,50 @@ export function permissoesItem(perm, nivel) {
   return {
     renomear: etapa ? perm.renomearEtapa : perm.editarItem,
     editarCampos: etapa ? perm.editarEtapa : perm.editarItem,
-    editarHoras: etapa ? perm.editarHorasEtapa : perm.editarItem,
+    editarHoras: etapa ? perm.editarHorasEtapa : perm.editarItem, // horas trabalhadas
+    editarEstimadas: !!perm.editarEstimadas,
     excluir: etapa ? perm.excluirEtapa : perm.excluirItem,
     reordenar: etapa ? perm.reordenarEtapa : perm.reordenarItem,
     criarFilho: nivel < NIVEL_MAX && perm.criarItem,
+  }
+}
+
+// ── Projeto a partir do CRM (migration_064) ──
+
+// O botão da gaveta do CRM só aparece em negócio Fechado
+export const STATUS_FECHADO = 'Fechado'
+
+// Valor de uma célula "money" do CRM: número ou texto numérico; vazio = null
+export function valorDoCrm(v) {
+  if (v == null || (typeof v === 'string' && !v.trim())) return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
+// Aviso do master: o valor fechado do projeto difere do valor atual do CRM
+// (comparação em centavos; vazio só bate com vazio)
+export function valorDivergeDoCrm(valorProjeto, valorCrm) {
+  const a = valorProjeto == null || valorProjeto === '' ? null : Math.round(Number(valorProjeto) * 100)
+  const b = valorDoCrm(valorCrm)
+  return a !== (b == null ? null : Math.round(b * 100))
+}
+
+// Precificações do negócio, da mais recente para a mais antiga (a mesma
+// que o servidor usa quando nenhuma é escolhida)
+export function ordenarPrecificacoes(lista) {
+  return [...(lista || [])].sort((a, b) =>
+    String(b.created_at || '').localeCompare(String(a.created_at || '')) || String(b.id).localeCompare(String(a.id)))
+}
+
+// Parâmetros da RPC projeto_criar_da_precificacao a partir do modal.
+// escolha: id da precificação, 'sem' (sem etapas) ou vazio (a mais recente)
+export function paramsCriarDoCrm({ linhaId, escolha, nome }) {
+  const sem = escolha === 'sem'
+  return {
+    p_crm_linha_id: linhaId,
+    p_precificacao_id: sem || !escolha ? null : escolha,
+    p_sem_etapas: sem,
+    p_nome: String(nome || '').trim() || null,
   }
 }
 
@@ -197,4 +239,275 @@ export function fmtValorBR(n) {
 export function parseTags(texto) {
   const vistos = new Set()
   return String(texto || '').split(',').map(t => t.trim()).filter(t => t && !vistos.has(t) && vistos.add(t))
+}
+
+// ── Tabela de itens e página do item (migration_065) ──
+
+export const HORAS_MAX = 100000 // constraint projeto_itens_horas_validas / _realizadas_validas
+
+// "1,5" / "1.5" / " 8 " → número (2 casas); vazio → null; inválido ou fora
+// de 0…100000 → NaN
+export function parseHoras(texto) {
+  const s = String(texto ?? '').trim().replace(/\s+/g, '')
+  if (!s) return null
+  if (!/^\d{1,6}([.,]\d{0,2})?$/.test(s)) return NaN
+  const n = Number(s.replace(',', '.'))
+  return Number.isFinite(n) && n >= 0 && n <= HORAS_MAX ? Math.round(n * 100) / 100 : NaN
+}
+
+// 1.5 → "1,5"; 8 → "8"; null → ''
+export function fmtHoras(n) {
+  if (n == null || n === '' || !Number.isFinite(Number(n))) return ''
+  return Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 2, useGrouping: false }) // sem ponto de milhar: o texto volta a ser lido por parseHoras
+}
+
+const num = (v) => (v == null || v === '' ? 0 : Number(v) || 0)
+const arred = (n) => Math.round(n * 100) / 100
+
+// Horas de cada item, por id: { estimadas, realizadas, temFilhos, editavel }.
+//   Folha: o valor do próprio item (editável na linha).
+//   Com itens dentro: própria + soma dos de dentro (somente leitura na linha).
+//   A parte "própria" de quem tem filhos existe porque a precificação soma
+//   tarefa = horas soltas + subtarefas, e a migration_064 copia as soltas para
+//   a tarefa; contar só as subtarefas faria essas horas sumirem do total.
+//   A etapa nunca é editável na linha (mostra a soma das tarefas), mesmo vazia.
+//   realizadasProprias: horas trabalhadas lançadas no próprio item que tem
+//   itens dentro (antes de ganhar filhos); entram no total e a página mostra
+//   "inclui X h lançadas antes". Em folha é 0.
+export function horasPorItem(itens) {
+  const lista = itens || []
+  const filhos = new Map()
+  for (const i of lista) {
+    if (!i.parent_id) continue
+    if (!filhos.has(i.parent_id)) filhos.set(i.parent_id, [])
+    filhos.get(i.parent_id).push(i)
+  }
+  const res = new Map()
+  const calc = (item, profundidade = 0) => {
+    if (res.has(item.id)) return res.get(item.id)
+    const dentro = profundidade < 5 ? (filhos.get(item.id) || []) : []
+    let estimadas = num(item.horas_estimadas)
+    let realizadas = num(item.horas_realizadas)
+    for (const f of dentro) {
+      const h = calc(f, profundidade + 1)
+      estimadas += h.estimadas
+      realizadas += h.realizadas
+    }
+    const r = {
+      estimadas: arred(estimadas),
+      realizadas: arred(realizadas),
+      temFilhos: dentro.length > 0,
+      editavel: item.nivel !== 1 && dentro.length === 0,
+      realizadasProprias: dentro.length ? arred(num(item.horas_realizadas)) : 0,
+    }
+    res.set(item.id, r)
+    return r
+  }
+  lista.forEach(i => calc(i))
+  return res
+}
+
+// Total do projeto: soma das etapas (cada etapa já soma tudo abaixo)
+export function horasDoProjeto(itens) {
+  const h = horasPorItem(itens)
+  return (itens || []).filter(i => !i.parent_id).reduce((t, i) => ({
+    estimadas: arred(t.estimadas + h.get(i.id).estimadas),
+    realizadas: arred(t.realizadas + h.get(i.id).realizadas),
+  }), { estimadas: 0, realizadas: 0 })
+}
+
+// Caminho do item até a etapa, de cima para baixo: [etapa, tarefa, item].
+// Vazio se o item não existe; corta ciclos (dado inválido) sem travar.
+export function caminhoDoItem(itens, itemId) {
+  const porId = new Map((itens || []).map(i => [i.id, i]))
+  const caminho = []
+  const vistos = new Set()
+  let atual = porId.get(itemId)
+  while (atual && !vistos.has(atual.id) && caminho.length < 5) {
+    vistos.add(atual.id)
+    caminho.unshift(atual)
+    atual = atual.parent_id ? porId.get(atual.parent_id) : null
+  }
+  return caminho
+}
+
+// Rótulo do botão de subir um nível na página do item
+export function rotuloSubir(item, pai) {
+  if (!item) return 'Voltar ao projeto'
+  return pai ? `Subir para ${pai.nome}` : 'Voltar ao projeto'
+}
+
+// Quantos itens abaixo, por nível: { tarefas, subtarefas, total }
+export function contarDescendentes(itens, itemId) {
+  const ids = idsDaSubarvore(itens, itemId)
+  let tarefas = 0
+  let subtarefas = 0
+  for (const i of itens || []) {
+    if (i.id === itemId || !ids.has(i.id)) continue
+    if (i.nivel === 2) tarefas++
+    else if (i.nivel === 3) subtarefas++
+  }
+  return { tarefas, subtarefas, total: tarefas + subtarefas }
+}
+
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`
+
+// Textos da confirmação de exclusão
+export function textosExcluir(item, itens) {
+  const rotulo = (NIVEL_ROTULO[item?.nivel] || 'Item').toLowerCase()
+  const { tarefas, subtarefas, total } = contarDescendentes(itens, item?.id)
+  const partes = []
+  if (tarefas) partes.push(plural(tarefas, 'tarefa', 'tarefas'))
+  if (subtarefas) partes.push(plural(subtarefas, 'subtarefa', 'subtarefas'))
+  return {
+    titulo: `Excluir ${rotulo} “${item?.nome || ''}”?`,
+    botao: `Excluir ${rotulo}`,
+    aviso: total
+      ? `${partes.join(' e ')} ${total === 1 ? 'dentro dela também será apagada' : 'dentro dela também serão apagadas'}. Não dá para desfazer.`
+      : 'Não dá para desfazer.',
+  }
+}
+
+// Progresso de um grupo (etapa): itens abaixo dela, sem contar a própria
+export function progressoDoGrupo(itens, itemId, hoje = hojeSP()) {
+  const ids = idsDaSubarvore(itens, itemId)
+  ids.delete(itemId)
+  return resumoItens((itens || []).filter(i => ids.has(i.id)), hoje)
+}
+
+// Próximo status ao tocar no círculo
+export function alternarConcluido(status) {
+  return status === 'concluido' ? 'a_fazer' : 'concluido'
+}
+
+// Setas do campo de horas: soma/subtrai `passo` (0,5) ao texto digitado,
+// sem sair de 0…100 000. Texto vazio ou inválido conta como 0.
+export const HORAS_PASSO = 0.5
+export function passoHoras(texto, direcao, passo = HORAS_PASSO) {
+  const atual = parseHoras(texto)
+  const base = atual == null || Number.isNaN(atual) ? 0 : atual
+  const novo = Math.min(HORAS_MAX, Math.max(0, Math.round((base + direcao * passo) * 100) / 100))
+  return fmtHoras(novo)
+}
+
+// ── Cartão "Resumo" da página do projeto ──
+
+// Quem vê a seção Financeiro (e por isso quem busca projeto_financeiro):
+// master e prolu_admin, este só dentro do próprio escritório (não ao ver
+// outro escritório). Gestor e comum nunca: não pedem nem recebem.
+export function podeVerFinanceiro({ papel, outroEscritorio = false } = {}) {
+  return (papel === 'master' || papel === 'prolu_admin') && !outroEscritorio
+}
+
+// Concluído para o Resumo: situação 'concluido'; 'arquivado' (só o master vê)
+// conta como concluído no cálculo, sem rótulo especial. Ativo e pausado =
+// em andamento.
+export function projetoConcluido(situacao) {
+  return situacao === 'concluido' || situacao === 'arquivado'
+}
+
+// Horas do projeto: totais pela mesma regra da tabela (horasDoProjeto: soma
+// das etapas, e cada etapa já soma própria + itens dentro; nada conta duas vezes).
+//   restam: estimadas − trabalhadas, nunca negativo (em andamento)
+//   acima: quanto passou do estimado (0 se não passou)
+//   pct: trabalhadas ÷ estimadas em % inteiro (pode passar de 100); null sem estimativa
+//   pctBarra: o mesmo limitado a 0…100 (largura da barra)
+//   diferenca (concluído, com estimativa): { tipo: 'abaixo' | 'no' | 'acima', horas }
+export function resumoHorasProjeto(itens, { concluido = false } = {}) {
+  const { estimadas, realizadas } = horasDoProjeto(itens)
+  const temEstimativa = estimadas > 0
+  const pct = temEstimativa ? Math.round((realizadas / estimadas) * 100) : null
+  const saldo = arred(estimadas - realizadas)
+  return {
+    concluido,
+    estimadas,
+    trabalhadas: realizadas,
+    temEstimativa,
+    restam: temEstimativa ? Math.max(0, saldo) : null,
+    acima: temEstimativa ? Math.max(0, -saldo) : 0,
+    pct,
+    pctBarra: pct == null ? 0 : Math.min(100, Math.max(0, pct)),
+    diferenca: concluido && temEstimativa
+      ? { tipo: saldo > 0 ? 'abaixo' : saldo < 0 ? 'acima' : 'no', horas: Math.abs(saldo) }
+      : null,
+  }
+}
+
+// Margem do projeto, em % e em R$, pela mesma conta da Precificação
+// (hooks/usePrecificacaoCalculo.js → calcularPrecificacao):
+//   custo      = horas × valor-hora               (+ custos extras, que o projeto não guarda)
+//   comMargem  = custo ÷ (1 − margem)             (margem reversa)
+//   final      = comMargem ÷ (1 − nf)             (NF reversa; nf = 0 sem NF)
+// Invertendo, com o valor fechado no lugar do "final":
+//   receitaLiquida = valor_fechado × (1 − nf)
+//   valor (R$)     = receitaLiquida − horasBase × valor_hora_ref
+//   pct            = valor ÷ receitaLiquida
+// horasBase:
+//   em andamento (PROJEÇÃO) = a MAIOR entre trabalhadas e estimadas — no começo
+//     do trabalho não fica mais otimista que o planejado;
+//   concluído (FINAL)       = SOMENTE as trabalhadas lançadas.
+// Margem vendida em R$ = receitaLiquida × margem_pct (o "valorMargem" da Precificação).
+// nf limitada a 0…99,99% como na Precificação. pct com 2 casas (a tela mostra 1);
+// a comparação com a vendida usa o valor de 1 casa, o mesmo que a tela mostra.
+// Resultado: { estado: 'ok', tipo, pct, valor, horasBase, receitaLiquida, vendida,
+//   vendidaValor, comparacao: 'acima' | 'igual' | 'abaixo' | null, abaixo }
+//   ou { estado: 'faltaValor' | 'faltaValorHora' | 'semHoras' | 'semHorasTrabalhadas' }
+//   — sem número inventado e sem divisão por zero. Pode sair negativa (prejuízo).
+export function calcularMargem(fin, { estimadas = 0, trabalhadas = 0 } = {}, { concluido = false } = {}) {
+  const valor = fin?.valor_fechado == null ? null : Number(fin.valor_fechado)
+  const hora = fin?.valor_hora_ref == null ? null : Number(fin.valor_hora_ref)
+  if (!(valor > 0)) return { estado: 'faltaValor' }
+  if (!(hora > 0)) return { estado: 'faltaValorHora' }
+  const horasBase = concluido ? num(trabalhadas) : Math.max(num(estimadas), num(trabalhadas))
+  // concluído sem horas lançadas daria 100%: não mostra
+  if (!(horasBase > 0)) return { estado: concluido ? 'semHorasTrabalhadas' : 'semHoras' }
+  const nf = fin.nf_ativo ? Math.min(Math.max(num(fin.nf_pct), 0), 99.99) / 100 : 0
+  const receitaLiquida = valor * (1 - nf)
+  const margemValor = receitaLiquida - horasBase * hora
+  const pct = Math.round((margemValor / receitaLiquida) * 10000) / 100
+  const vendida = fin.margem_pct == null ? null : Number(fin.margem_pct)
+  const pct1 = Math.round(pct * 10) / 10
+  const comparacao = vendida == null ? null : pct1 < vendida ? 'abaixo' : pct1 > vendida ? 'acima' : 'igual'
+  return {
+    estado: 'ok',
+    tipo: concluido ? 'final' : 'projecao',
+    pct,
+    valor: arred(margemValor),
+    horasBase: arred(horasBase),
+    receitaLiquida: arred(receitaLiquida),
+    vendida,
+    vendidaValor: vendida == null ? null : arred(receitaLiquida * vendida / 100),
+    comparacao,
+    abaixo: comparacao === 'abaixo',
+  }
+}
+
+// Avisos de situação no topo do Resumo (nunca muda a situação sozinho):
+//   'concluir': todas as etapas e tudo dentro delas concluídos, e a situação
+//     ainda é ativo ou pausado → "Marcar como concluído";
+//   'reabrir': situação concluído com algum item pendente → "Reabrir projeto".
+// "Todas concluídas" olha TODOS os itens (não só as etapas): se olhasse só as
+// etapas, uma tarefa aberta dentro de etapa concluída faria os dois avisos se
+// alternarem (concluir → reabrir → concluir).
+// Só para quem pode alterar a situação (perm.editarProjeto: master; gestor em
+// projeto não arquivado); nunca o comum. Arquivado: nenhum aviso.
+export function avisoSituacao({ itens, situacao, podeEditar }) {
+  if (!podeEditar) return null
+  const lista = itens || []
+  const etapas = lista.filter(i => !i.parent_id)
+  const pendente = lista.some(i => i.status !== 'concluido')
+  if ((situacao === 'ativo' || situacao === 'pausado') && etapas.length > 0 && !pendente) return 'concluir'
+  if (situacao === 'concluido' && pendente) return 'reabrir'
+  return null
+}
+
+// O que o cartão mostra. financeiro só é montado para quem pode ver
+// (podeVerFinanceiro); para os demais é sempre null, mesmo que algum dado
+// financeiro chegue por engano.
+export function montarResumoProjeto({ papel, outroEscritorio = false, itens, fin, situacao, podeEditarProjeto = false }) {
+  const concluido = projetoConcluido(situacao)
+  const horas = resumoHorasProjeto(itens, { concluido })
+  const aviso = avisoSituacao({ itens, situacao, podeEditar: podeEditarProjeto })
+  if (!podeVerFinanceiro({ papel, outroEscritorio })) return { horas, aviso, financeiro: null }
+  return { horas, aviso, financeiro: { fin: fin || null, margem: calcularMargem(fin, horas, { concluido }) } }
 }
