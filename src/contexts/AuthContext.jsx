@@ -249,10 +249,10 @@ export function AuthProvider({ children }) {
     agenteProlu:      isGestorOuSuperior,
     baseConhecimento: true, // todos podem ver
     editarConteudo:   isGestorOuSuperior, // criar/editar na BC
-    // Projetos: Visão Geral (/projetos) e Todas as tarefas (/projetos/tarefas)
+    // Projetos: Visão Geral (/projetos), Todas as tarefas (/projetos/tarefas)
+    // e Cronograma (/projetos/cronograma, só visualização)
     // para todos os papéis; o que é R$ (projeto_financeiro) só o master vê, e
     // o que cada um grava é decidido no servidor e em utils/projetos.js.
-    // Cronograma segue "em breve" no menu (fase 5).
     projetosVisaoGeral: true,
     projetosTarefas:  true,
     projetosCronograma: true,

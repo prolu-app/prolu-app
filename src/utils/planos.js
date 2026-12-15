@@ -143,7 +143,7 @@ export const RECURSOS = {
   },
   // Gestão de Projetos (migration_063): também em empresa_libera() no banco,
   // que bloqueia a escrita em projetos, projeto_financeiro e projeto_itens.
-  // Menu: Visão Geral e Todas as tarefas abertos; Cronograma "em breve" (fase 5).
+  // Menu: Visão Geral, Todas as tarefas e Cronograma.
   gestao_projetos: {
     plano: 'business',
     rotulo: 'Gestão de Projetos',
@@ -177,7 +177,7 @@ export const COMPARATIVO = [
     itens: [
       { rotulo: 'Visão Geral', recurso: 'gestao_projetos' },
       { rotulo: 'Todas as tarefas', recurso: 'gestao_projetos' },
-      { rotulo: 'Cronograma', recurso: 'gestao_projetos', emBreve: true },
+      { rotulo: 'Cronograma', recurso: 'gestao_projetos' },
     ],
   },
   {

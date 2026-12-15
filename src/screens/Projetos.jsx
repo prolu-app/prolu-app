@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useToast } from '../contexts/ToastContext.jsx'
 import { supabase, supabaseReady, fetchAllRows } from '../services/supabaseClient.js'
@@ -52,6 +52,14 @@ export default function Projetos() {
   const [situacao, setSituacao] = useState(SITUACAO_PADRAO_LISTA)
   const [busca, setBusca] = useState('')
   const [novo, setNovo] = useState(false)
+  const [params, setParams] = useSearchParams()
+
+  // /projetos?novo=1 (botão "Novo projeto" do Cronograma vazio): abre o modal, se puder criar
+  useEffect(() => {
+    if (params.get('novo') !== '1') return
+    if (perm.criarProjeto) setNovo(true)
+    setParams({}, { replace: true })
+  }, [params, perm.criarProjeto, setParams])
 
   useEffect(() => { carregar() }, [activeEmpresaId])
 

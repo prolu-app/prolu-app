@@ -18,6 +18,10 @@ import { SELECT_ITEM, useGravacoesItens } from './useItensProjeto.js'
 // a última visita deixou (cache do módulo, por escritório), sem esqueleto,
 // para refletir mudanças feitas em outras telas sem F5.
 //
+// Situação dos projetos: 'ativo' (padrão, as listas) ou a do filtro do
+// Cronograma: 'pausado', 'concluido', 'arquivado' (só o master recebe, RLS
+// da 063) ou 'abertos' (tudo menos arquivado). Cada situação tem seu cache.
+//
 // Índices usados: projetos (empresa_id, situacao) e projeto_itens
 // (projeto_id, parent_id, ordem), da migration_063.
 
@@ -25,33 +29,34 @@ export const SELECT_ITEM_LISTAS = `${SELECT_ITEM}, projetos!inner(${SELECT_PROJE
 const PAGINA = 500
 
 // última leitura (por escritório), só para mostrar algo enquanto atualiza
-let cache = null // { empresaId, itens, projetos }
+let cache = null // { chave: "empresa|situação", itens, projetos }
 
-export default function useItensEscritorio(empresaId, toast) {
-  const doCache = cache && empresaId && cache.empresaId === empresaId ? cache : null
+export default function useItensEscritorio(empresaId, toast, { situacao = 'ativo' } = {}) {
+  const chave = empresaId ? `${empresaId}|${situacao}` : null
+  const doCache = cache && chave && cache.chave === chave ? cache : null
   const [itens, setItens] = useState(() => doCache?.itens || [])
   const [projetos, setProjetos] = useState(() => doCache?.projetos || new Map())
   const [estado, setEstado] = useState(doCache ? 'pronto' : 'carregando') // 'carregando' | 'pronto' | 'erro'
   const [atualizando, setAtualizando] = useState(false)
   const itensRef = useRef(itens)
   itensRef.current = itens
-  // de qual escritório são os dados na tela (trocar de escritório não mostra os do outro)
-  const dadosDe = useRef(doCache ? empresaId : null)
+  // de qual escritório e situação são os dados na tela (trocar não mostra os do outro)
+  const dadosDe = useRef(doCache ? chave : null)
   const pedido = useRef(0)
 
   const carregar = useCallback(async () => {
     const meu = ++pedido.current
     if (!supabaseReady || !empresaId) {
-      setItens([]); setProjetos(new Map()); setEstado('pronto'); dadosDe.current = empresaId; return
+      setItens([]); setProjetos(new Map()); setEstado('pronto'); dadosDe.current = chave; return
     }
-    const temDados = dadosDe.current === empresaId
+    const temDados = dadosDe.current === chave
     if (temDados) setAtualizando(true)
     else { setItens([]); setProjetos(new Map()); setEstado('carregando') }
     const { data, error } = await fetchAllRows(() => supabase
       .from('projeto_itens')
       .select(SELECT_ITEM_LISTAS)
       .eq('empresa_id', empresaId)
-      .eq('projetos.situacao', 'ativo')
+      .filter('projetos.situacao', situacao === 'abertos' ? 'neq' : 'eq', situacao === 'abertos' ? 'arquivado' : situacao)
       .order('id'), PAGINA)
     if (meu !== pedido.current) return // resposta velha: outra busca já começou
     setAtualizando(false)
@@ -65,18 +70,18 @@ export default function useItensEscritorio(empresaId, toast) {
       if (projeto) porId.set(projeto.id, projeto)
       return item
     })
-    dadosDe.current = empresaId
+    dadosDe.current = chave
     setProjetos(porId)
     setItens(lista)
     setEstado('pronto')
-  }, [empresaId, toast])
+  }, [empresaId, situacao, chave, toast])
 
   useEffect(() => { carregar() }, [carregar])
 
   // guarda a última versão (já com as gravações feitas aqui) para a próxima visita
   useEffect(() => {
-    if (estado === 'pronto' && empresaId && dadosDe.current === empresaId) cache = { empresaId, itens, projetos }
-  }, [estado, empresaId, itens, projetos])
+    if (estado === 'pronto' && chave && dadosDe.current === chave) cache = { chave, itens, projetos }
+  }, [estado, chave, itens, projetos])
 
   const { atualizar, excluir } = useGravacoesItens(setItens, itensRef, toast)
 

@@ -1,0 +1,192 @@
+/* Cronograma da carteira (/projetos/cronograma). Prefixo cr- em tudo: o
+   index.css carrega por último e vence empate de classe. Mobile-first (360 px):
+   nomes fixos à esquerda, só a linha do tempo rola para o lado; a página
+   inteira nunca rola na horizontal. */
+
+.cr-pagina { --cr-nome: 128px; --cr-linha: 56px; --cr-anel: 0 0 0 2px var(--white), 0 0 0 4px rgba(18, 18, 16, 0.55); }
+@media (min-width: 640px) { .cr-pagina { --cr-nome: 220px; } }
+@media (min-width: 1100px) { .cr-pagina { --cr-nome: 260px; } }
+
+/* ── filtros ── */
+.cr-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+.cr-busca { flex: 1 1 100%; min-width: 0; }
+.cr-busca .cr-busca-limpar { right: 0; width: 44px; height: 44px; }
+.cr-filtro { flex: 1 1 160px; min-width: 0; }
+.cr-filtro-pessoa { flex-basis: 200px; }
+@media (min-width: 860px) {
+  .cr-busca { flex: 1 1 240px; max-width: 320px; }
+  .cr-filtro { flex: 0 1 220px; }
+}
+
+/* ── quadro ── */
+.cr-quadro { background: var(--white); border-radius: var(--r-md); box-shadow: var(--shadow-rest); overflow: hidden; max-width: 100%; }
+.cr-barra-topo {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding: 10px 12px; border-bottom: 1px solid var(--ink-divider);
+}
+.cr-legenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-60); }
+.cr-legenda li { display: inline-flex; align-items: center; gap: 6px; }
+.cr-leg-ponto { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(18, 18, 16, 0.22); }
+.cr-leg-atraso { background: var(--white); box-shadow: inset 0 0 0 2px var(--red); }
+.cr-leg-hoje { width: 0; height: 14px; border-left: 2px dashed var(--orange); }
+.cr-controles { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.cr-zoom { display: inline-flex; padding: 2px; border-radius: var(--r-sm); background: var(--gray-soft); }
+.cr-zoom-botao {
+  min-height: 40px; min-width: 44px; padding: 0 12px; border: none; border-radius: 6px; background: none;
+  font-family: inherit; font-size: 13px; font-weight: 600; color: var(--ink-60); cursor: pointer;
+}
+.cr-zoom-botao[aria-pressed='true'] { background: var(--white); color: var(--ink); box-shadow: 0 1px 2px rgba(18, 18, 16, 0.12); }
+.cr-zoom-botao:focus-visible, .cr-hoje-botao:focus-visible { outline: none; box-shadow: var(--pj-anel, 0 0 0 3px rgba(18, 18, 16, 0.16)); }
+.btn-cancel.cr-hoje-botao { min-height: 44px; padding: 0 16px; }
+
+/* ── linha do tempo ── */
+.cr-rolagem { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; }
+.cr-conteudo { position: relative; width: calc(var(--cr-nome) + var(--cr-largura)); min-width: 100%; }
+.cr-cab, .cr-linha { display: flex; }
+.cr-nome {
+  position: sticky; left: 0; z-index: 3; flex: none; width: var(--cr-nome); min-width: 0;
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 12px;
+  background: var(--white); box-shadow: 1px 0 0 var(--ink-divider);
+}
+.cr-cab { height: 40px; border-bottom: 1px solid var(--ink-divider); }
+.cr-nome-cab {
+  font-family: 'Montserrat', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--ink-60);
+}
+.cr-eixo { position: relative; flex: none; width: var(--cr-largura); }
+.cr-marca { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding-left: 6px; overflow: hidden; }
+.cr-marca span { font-size: 12px; font-weight: 600; color: var(--ink-60); white-space: nowrap; }
+
+.cr-grade { position: absolute; top: 0; bottom: 0; left: var(--cr-nome); width: var(--cr-largura); pointer-events: none; z-index: 0; }
+.cr-grade-linha { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--ink-divider); }
+.cr-hoje { position: absolute; top: 0; bottom: 0; width: 0; margin-left: -1px; border-left: 2px dashed var(--orange); z-index: 1; }
+
+.cr-linhas { list-style: none; margin: 0; padding: 0; }
+.cr-linha { height: var(--cr-linha); }
+.cr-linha + .cr-linha { border-top: 1px solid var(--ink-divider); }
+.cr-nome-link {
+  display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: none; border-radius: 4px;
+}
+@media (hover: hover) { .cr-nome-link:hover { text-decoration: underline; text-underline-offset: 2px; } }
+.cr-nome-link:focus-visible { outline: none; box-shadow: var(--pj-anel, 0 0 0 3px rgba(18, 18, 16, 0.16)); }
+.cr-nome-sub { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cr-nome-sub:empty { display: none; }
+.cr-dica { font-size: 12px; color: var(--ink-60); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cr-situacao { flex: none; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 99px; background: var(--gray-soft); color: var(--ink-60); }
+.cr-situacao-orange { background: var(--orange-soft); color: var(--orange-ink); }
+.cr-situacao-blue { background: var(--blue-soft); color: var(--blue-ink); }
+
+.cr-trilho { position: relative; flex: none; width: var(--cr-largura); height: 100%; }
+.cr-barra {
+  position: absolute; top: 50%; height: 6px; margin-top: -3px; border-radius: 99px;
+  background: rgba(18, 18, 16, 0.12); z-index: 1;
+}
+.cr-pontos { position: absolute; inset: 0; list-style: none; margin: 0; padding: 0; }
+.cr-ponto-li { position: absolute; top: 50%; width: 0; height: 0; }
+
+/* o ponto: desenho de 14 px (grupo 24 px), alvo de 44 px */
+.cr-ponto {
+  position: absolute; left: -22px; top: -22px; z-index: 2; width: 44px; height: 44px; padding: 0;
+  border: none; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; -webkit-tap-highlight-color: transparent;
+}
+.cr-ponto-marca {
+  display: flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(18, 18, 16, 0.28); transition: transform 0.12s, box-shadow 0.12s;
+}
+.cr-ponto-grupo .cr-ponto-marca { width: 24px; height: 24px; }
+.cr-ponto-num {
+  min-width: 16px; height: 16px; padding: 0 3px; border-radius: 99px; background: var(--white);
+  font-size: 10px; font-weight: 700; line-height: 16px; color: var(--ink); text-align: center;
+}
+.cr-ponto-atrasado .cr-ponto-marca { box-shadow: 0 0 0 2px var(--red); }
+@media (hover: hover) { .cr-ponto:hover .cr-ponto-marca { transform: scale(1.15); } }
+.cr-ponto[aria-expanded='true'] .cr-ponto-marca { transform: scale(1.15); }
+/* foco: anel suave e arredondado em volta do desenho (sem contorno verde grosso) */
+.cr-ponto:focus-visible { outline: none; }
+.cr-ponto:focus-visible .cr-ponto-marca { box-shadow: 0 0 0 1px rgba(18, 18, 16, 0.28), var(--cr-anel); }
+.cr-ponto-atrasado:focus-visible .cr-ponto-marca { box-shadow: 0 0 0 2px var(--red), 0 0 0 4px var(--white), 0 0 0 6px rgba(18, 18, 16, 0.5); }
+
+/* ── cartão ── */
+.cr-cartao {
+  position: fixed; z-index: 80; width: 288px; max-width: calc(100vw - 16px); padding: 12px 14px 10px;
+  background: var(--white); border-radius: var(--r-md); box-shadow: 0 8px 28px rgba(18, 18, 16, 0.18), 0 0 0 1px rgba(18, 18, 16, 0.06);
+  text-align: left; cursor: auto;
+}
+.cr-cartao:focus { outline: none; }
+.cr-cartao:focus-visible { box-shadow: 0 8px 28px rgba(18, 18, 16, 0.18), 0 0 0 1px var(--ink-40), 0 0 0 4px rgba(18, 18, 16, 0.08); }
+.cr-cartao-painel {
+  left: 0; right: 0; bottom: 0; top: auto; z-index: 94; width: auto; max-width: none;
+  border-radius: var(--r-md) var(--r-md) 0 0; padding: 14px 16px calc(12px + env(safe-area-inset-bottom));
+  box-shadow: 0 -8px 28px rgba(18, 18, 16, 0.18);
+}
+.cr-cartao-topo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding-right: 36px; position: relative; }
+.cr-cartao-tipo { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-60); }
+.cr-cartao-atraso { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--red); }
+.cr-cartao-atraso svg { width: 13px; height: 13px; }
+.cr-cartao-fechar {
+  position: absolute; right: -10px; top: -10px; width: 44px; height: 44px; border: none; background: none;
+  display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; color: var(--ink-60);
+}
+.cr-cartao-fechar svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; fill: none; }
+.cr-cartao-nome { margin: 8px 0 6px; font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.35; overflow-wrap: anywhere; }
+.cr-cartao-dados { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; color: var(--ink-80); }
+.cr-cartao-rodape { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.cr-cartao-nav { display: inline-flex; align-items: center; gap: 2px; }
+.cr-cartao-seta {
+  width: 44px; height: 44px; border: none; background: none; border-radius: 50%; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; color: var(--ink-80);
+}
+.cr-cartao-seta svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; fill: none; }
+.cr-cartao-seta:disabled { color: var(--ink-30); cursor: default; }
+.cr-cartao-pos { font-size: 12px; font-weight: 600; color: var(--ink-60); min-width: 44px; text-align: center; }
+.cr-cartao-abrir {
+  margin-left: auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px;
+  border-radius: var(--r-sm); font-size: 14px; font-weight: 700; color: var(--ink); text-decoration: none;
+}
+@media (hover: hover) {
+  .cr-cartao-abrir:hover { background: var(--gray-soft); }
+  .cr-cartao-fechar:hover, .cr-cartao-seta:not(:disabled):hover { background: var(--gray-soft); }
+}
+.cr-cartao-fechar:focus-visible, .cr-cartao-seta:focus-visible, .cr-cartao-abrir:focus-visible { outline: none; box-shadow: var(--pj-anel, 0 0 0 3px rgba(18, 18, 16, 0.16)); }
+
+/* ── sem prazo ── */
+.cr-semprazo { margin-top: 16px; background: var(--white); border-radius: var(--r-md); box-shadow: var(--shadow-rest); }
+.cr-semprazo-botao {
+  width: 100%; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 14px;
+  border: none; background: none; border-radius: var(--r-md); font-family: inherit; cursor: pointer; text-align: left;
+}
+.cr-semprazo-botao:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--ink-40), inset 0 0 0 4px rgba(18, 18, 16, 0.08); }
+.cr-semprazo-seta { width: 16px; height: 16px; stroke: var(--ink-60); stroke-width: 2; fill: none; flex: none; }
+.cr-semprazo-titulo { font-size: 14px; font-weight: 700; color: var(--ink); }
+.cr-semprazo-contagem { font-size: 12px; font-weight: 700; color: var(--ink-60); background: var(--gray-soft); border-radius: 99px; padding: 1px 8px; }
+.cr-semprazo-vazio { margin: 0; padding: 4px 16px 12px; font-size: 13px; color: var(--ink-60); }
+.cr-semprazo-lista { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink-divider); }
+.cr-semprazo-lista li + li { border-top: 1px solid var(--ink-divider); }
+.cr-semprazo-item { display: flex; flex-direction: column; gap: 2px; min-height: 52px; justify-content: center; padding: 8px 16px; color: var(--ink); text-decoration: none; }
+@media (hover: hover) { .cr-semprazo-item:hover { background: rgba(18, 18, 16, 0.03); } }
+.cr-semprazo-item:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--ink-40), inset 0 0 0 4px rgba(18, 18, 16, 0.08); }
+.cr-semprazo-nome { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.cr-semprazo-tipo { margin-right: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-60); }
+.cr-semprazo-contexto { font-size: 12px; color: var(--ink-60); overflow-wrap: anywhere; }
+.cr-semprazo-rodape { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px 12px; border-top: 1px solid var(--ink-divider); }
+.cr-semprazo-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; border-radius: 4px; }
+.cr-semprazo-link:focus-visible { outline: none; box-shadow: var(--pj-anel, 0 0 0 3px rgba(18, 18, 16, 0.16)); }
+
+/* ── avisos e esqueleto ── */
+.cr-aviso { background: var(--white); border-radius: var(--r-md); box-shadow: var(--shadow-rest); }
+.cr-aviso .cr-aviso-acao { margin: 14px auto 0; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.cr-semprazo-rodape .cr-aviso-acao { margin: 0; min-height: 44px; }
+.cr-esq-legenda { width: 220px; max-width: 60%; }
+.cr-esq-linhas { list-style: none; margin: 0; padding: 0; }
+.cr-esq-linha { display: flex; align-items: center; height: var(--cr-linha); }
+.cr-esq-linha + .cr-esq-linha { border-top: 1px solid var(--ink-divider); }
+.cr-esq-nome { flex: none; width: var(--cr-nome); padding: 0 12px; }
+.cr-esq-trilho { flex: 1; min-width: 0; padding-right: 12px; }
+.cr-esq-barra { height: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cr-ponto-marca { transition: none; }
+  .cr-ponto:hover .cr-ponto-marca, .cr-ponto[aria-expanded='true'] .cr-ponto-marca { transform: none; }
+}

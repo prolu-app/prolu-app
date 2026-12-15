@@ -566,12 +566,15 @@ export function ordenarPorUrgencia(lista, hoje = hojeSP()) {
 //   status: 'abertos' (a fazer + fazendo) | 'a_fazer' | 'fazendo'
 //   projetoId: '' = todos
 //   pessoa: PESSOA_TODOS | PESSOA_MEUS | PESSOA_SEM | id da pessoa; usuarioId p/ "meus"
+//   projetoPassa: quais projetos entram (padrão: só os ativos, projetoNasListas;
+//     o Cronograma passa a regra do filtro de Situação)
 export function filtrarItensLista(itens, projetosPorId, {
   incluirEtapas = false, mostrarConcluidos = false, status = 'abertos', projetoId = '', pessoa = PESSOA_TODOS, usuarioId = null,
+  projetoPassa = projetoNasListas,
 } = {}) {
   return (itens || []).filter((i) => {
     const p = projetosPorId.get(i.projeto_id)
-    if (!p || !projetoNasListas(p)) return false
+    if (!p || !projetoPassa(p)) return false
     if (projetoId && i.projeto_id !== projetoId) return false
     if (!incluirEtapas && i.nivel === 1) return false
     if (i.status === 'concluido') { if (!mostrarConcluidos) return false }

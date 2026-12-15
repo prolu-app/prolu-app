@@ -39,11 +39,10 @@ const NAV_SECTIONS = [
     items: [
       {
         to: '/projetos', label: 'Visão Geral', Icon: IconProjetos, access: 'projetosVisaoGeral', recurso: 'gestao_projetos',
-        ativo: (c) => c === '/projetos' || (c.startsWith('/projetos/') && !c.startsWith('/projetos/tarefas')),
+        ativo: (c) => c === '/projetos' || (c.startsWith('/projetos/') && !c.startsWith('/projetos/tarefas') && !c.startsWith('/projetos/cronograma')),
       },
       { to: '/projetos/tarefas', label: 'Todas as tarefas', Icon: IconTarefas, access: 'projetosTarefas', recurso: 'gestao_projetos' },
-      // fase 5
-      { label: 'Cronograma', Icon: IconCalendar, access: 'projetosCronograma', soon: true },
+      { to: '/projetos/cronograma', label: 'Cronograma', Icon: IconCalendar, access: 'projetosCronograma', recurso: 'gestao_projetos' },
     ],
   },
   {
