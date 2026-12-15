@@ -515,7 +515,7 @@ confere('concluído: só concluido e arquivado; ativo e pausado em andamento',
   // calcularPrecificacao real, tirada do arquivo (o módulo importa o cliente do
   // Supabase, que não carrega no Node; a função em si é pura)
   const fonte = (await import('node:fs')).readFileSync(path.join(raiz, 'src/hooks/usePrecificacaoCalculo.js'), 'utf8')
-  const trecho = fonte.match(/export function calcularPrecificacao[\s\S]*?\n}\n/)?.[0]
+  const trecho = fonte.match(/export function calcularPrecificacao[\s\S]*?\r?\n}\r?\n/)?.[0]
   confere('margem: achou calcularPrecificacao para comparar', !!trecho)
   const calcularPrecificacao = trecho ? new Function(`${trecho.replace('export ', '')}; return calcularPrecificacao`)() : null
 
