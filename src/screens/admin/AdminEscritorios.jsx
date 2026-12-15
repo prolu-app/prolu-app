@@ -126,7 +126,6 @@ export default function AdminEscritorios() {
       linhasByEmpresa[l.empresa_id].push({
         dataEntrada: v[map['data_entrada']],
         status: v[map['status']],
-        valor: Number(v[map['valor']]) || 0,
         proposta: v[map['proposta']],
         createdAt: l.created_at,
       })

@@ -11,6 +11,9 @@
 // textos de exclusão, permissões por papel e a limpeza das anotações (XSS);
 // da migration_067: texto do histórico, data e hora, fusão de registros,
 // comentário (limpeza e vazio) e permissões de comentário.
+//
+// As listas (fase 3: /projetos/tarefas) e a lista de projetos em linhas
+// ficam em scripts/testar_listas.mjs.
 
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -612,6 +615,125 @@ confere('concluído: só concluido e arquivado; ativo e pausado em andamento',
   confere('resumo: Horas aparecem para todos os papéis', ['master', 'gestor', 'comum', 'prolu_admin'].every(pp => r(pp).horas.estimadas === 10 && r(pp).horas.trabalhadas === 2))
   confere('resumo: quem busca projeto_financeiro', p.podeVerFinanceiro({ papel: 'master' }) && p.podeVerFinanceiro({ papel: 'prolu_admin' })
     && !p.podeVerFinanceiro({ papel: 'prolu_admin', outroEscritorio: true }) && !p.podeVerFinanceiro({ papel: 'gestor' }) && !p.podeVerFinanceiro({ papel: 'comum' }) && !p.podeVerFinanceiro())
+}
+
+// ── prazos das etapas da precificação (src/utils/prazosEtapas.js) ──
+{
+  const pz = await import(pathToFileURL(path.join(raiz, 'src/utils/prazosEtapas.js')).href)
+
+  // calendário próprio confere com o calendário do JavaScript em ~40 anos
+  let calendarioOk = true
+  for (let t = Date.UTC(1999, 0, 1); t <= Date.UTC(2040, 11, 31); t += 86400000 * 7) {
+    const d = new Date(t)
+    const iso = d.toISOString().slice(0, 10)
+    if (pz.diaDaSemana(iso) !== d.getUTCDay() || pz.somarDias(iso, 1) !== new Date(t + 86400000).toISOString().slice(0, 10)
+      || pz.somarDias(iso, -400) !== new Date(t - 400 * 86400000).toISOString().slice(0, 10)) { calendarioOk = false; break }
+  }
+  confere('prazos: calendário (dia da semana e soma de dias) bate com o do JavaScript de 1999 a 2040', calendarioOk)
+  confere('prazos: data inválida é recusada', !pz.dataValida('2026-02-30') && !pz.dataValida('2026-13-01') && !pz.dataValida('') && pz.dataValida('2028-02-29'))
+
+  // Páscoa e Sexta-feira Santa em anos diferentes (sem lista fixa)
+  confere('Páscoa calculada: 2019, 2024, 2025, 2026, 2027, 2038',
+    igual(['2019', '2024', '2025', '2026', '2027', '2038'].map(a => pz.pascoa(Number(a))), ['2019-04-21', '2024-03-31', '2025-04-20', '2026-04-05', '2027-03-28', '2038-04-25']))
+  confere('Sexta-feira Santa é feriado: 18/04/2025, 03/04/2026, 26/03/2027; a quinta antes não',
+    pz.ehFeriado('2025-04-18') && pz.ehFeriado('2026-04-03') && pz.ehFeriado('2027-03-26') && !pz.ehFeriado('2026-04-02') && pz.ehDiaUtil('2026-04-02'))
+  confere('feriados fixos (01/01, 21/04, 01/05, 07/09, 12/10, 02/11, 15/11, 20/11, 25/12)',
+    ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].every(d => pz.ehFeriado(`2026-${d}`)))
+  confere('Carnaval e Corpus Christi NÃO são feriado (pontos facultativos)',
+    pz.ehDiaUtil('2026-02-16') && pz.ehDiaUtil('2026-02-17') && pz.ehDiaUtil('2026-06-04'))
+
+  const E = (id, prazo_dias, prazo_tipo = 'uteis', prazo_apos_etapa_id = null) => ({ id, nome: `Etapa ${id}`, prazo_dias, prazo_tipo, prazo_apos_etapa_id })
+  const datas = (etapas, inicio) => pz.calcularDatasEtapas(etapas, inicio).map(r => [r.id, r.inicio, r.prazo, r.motivo])
+
+  // exemplo da regra: 7 dias úteis + 30 dias úteis após a Etapa 1
+  confere('exemplo: início segunda 02/03/2026, 7 úteis → terça 10/03; 30 úteis após → 11/03 a 23/04 (Sexta Santa e Tiradentes no meio)',
+    igual(datas([E('1', 7), E('2', 30, 'uteis', '1')], '2026-03-02'), [['1', '2026-03-02', '2026-03-10', null], ['2', '2026-03-11', '2026-04-23', null]]),
+    datas([E('1', 7), E('2', 30, 'uteis', '1')], '2026-03-02'))
+  // início em sábado/domingo
+  confere('início no sábado: úteis começam na segunda; corridos começam no sábado',
+    igual(datas([E('1', 5)], '2026-03-07'), [['1', '2026-03-09', '2026-03-13', null]])
+    && igual(datas([E('1', 5, 'corridos')], '2026-03-07'), [['1', '2026-03-07', '2026-03-11', null]]))
+  confere('início no domingo, 1 dia útil → segunda', igual(datas([E('1', 1)], '2026-03-08'), [['1', '2026-03-09', '2026-03-09', null]]))
+  // feriado no meio
+  confere('feriado no meio: 20/04/2026 (segunda) + 2 úteis pula Tiradentes → 22/04', igual(datas([E('1', 2)], '2026-04-20'), [['1', '2026-04-20', '2026-04-22', null]]))
+  confere('início num feriado (dias úteis) vai para o próximo dia útil', igual(datas([E('1', 1)], '2026-04-21'), [['1', '2026-04-22', '2026-04-22', null]]))
+  // virada de ano
+  confere('virada de ano: 30/12/2026 + 3 úteis pula 01/01 e o fim de semana → 04/01/2027', igual(datas([E('1', 3)], '2026-12-30'), [['1', '2026-12-30', '2027-01-04', null]]))
+  confere('virada de ano em dias corridos: 30/12/2026 + 5 → 03/01/2027', igual(datas([E('1', 5, 'corridos')], '2026-12-30'), [['1', '2026-12-30', '2027-01-03', null]]))
+  // "após" em dias úteis quando o dia seguinte não é útil
+  confere('após etapa que termina na sexta: a próxima (úteis) começa na segunda; (corridos) no sábado',
+    igual(datas([E('1', 5), E('2', 2, 'uteis', '1'), E('3', 2, 'corridos', '1')], '2026-03-02'),
+      [['1', '2026-03-02', '2026-03-06', null], ['2', '2026-03-09', '2026-03-10', null], ['3', '2026-03-07', '2026-03-08', null]]))
+  // N = 1
+  confere('N = 1: o prazo é o próprio dia de início', igual(datas([E('1', 1), E('2', 1, 'corridos', '1')], '2026-03-04'), [['1', '2026-03-04', '2026-03-04', null], ['2', '2026-03-05', '2026-03-05', null]]))
+  // etapa sem prazo no meio da cadeia
+  confere('etapa sem prazo no meio: ela e quem depende dela ficam sem datas; quem depende de outra segue',
+    igual(datas([E('1', 7), E('2', null), E('3', 3, 'uteis', '2'), E('4', 2, 'uteis', '1')], '2026-03-02'),
+      [['1', '2026-03-02', '2026-03-10', null], ['2', null, null, 'semDias'], ['3', null, null, 'refSemDatas'], ['4', '2026-03-11', '2026-03-12', null]]))
+  // referência removida ou que passou para depois
+  const lista = [E('1', 7), E('2', 3, 'uteis', 'apagada'), E('3', 2, 'uteis', '4'), E('4', 2)]
+  confere('referência removida / que passou para depois: sem datas e com aviso (nunca usa o início do projeto em silêncio)',
+    igual(datas(lista, '2026-03-02').map(r => r[3]), [null, 'refRemovida', 'refDepois', null])
+    && pz.situacaoReferencia(lista, lista[1]) === 'removida' && pz.situacaoReferencia(lista, lista[2]) === 'depois'
+    && !!pz.AVISO_REFERENCIA.removida && !!pz.AVISO_REFERENCIA.depois)
+  confere('referência a si mesma é inválida', pz.situacaoReferencia([E('1', 2, 'uteis', '1')], E('1', 2, 'uteis', '1')) === 'depois')
+  // sem data de início
+  confere('sem data de início do projeto: nenhuma etapa recebe datas', datas([E('1', 7), E('2', 30, 'uteis', '1')], null).every(r => r[1] === null && r[2] === null && r[3] === 'semInicioProjeto')
+    && datas([E('1', 7)], '2026-02-30')[0][3] === 'semInicioProjeto')
+  confere('aviso da data de início só aparece se alguma etapa tem prazo', pz.temPrazoEmEtapas([E('1', null), E('2', 3)]) && !pz.temPrazoEmEtapas([E('1', null), E('2', '')]))
+  // quantidade de dias
+  confere('dias: inteiro de 1 a 1000; o resto vira "sem prazo"',
+    pz.diasValidos(1) === 1 && pz.diasValidos('30') === 30 && pz.diasValidos(1000) === 1000
+    && [0, -1, 1001, 1.5, '', null, 'abc'].every(v => pz.diasValidos(v) === null))
+  // envio para o servidor: só etapas com as duas datas
+  confere('RPC recebe só as etapas com datas', igual(pz.datasParaCriarProjeto(pz.calcularDatasEtapas([E('1', 2), E('2', null)], '2026-03-02')), [{ etapa_id: '1', inicio: '2026-03-02', prazo: '2026-03-03' }]))
+  confere('texto curto da data', pz.fmtDiaMes('2026-03-09', 2026) === '09/03' && pz.fmtDiaMes('2027-01-04', 2026) === '04/01/27')
+  confere('parâmetros da RPC: data de início e datas das etapas só quando têm valor (chamada sem datas = a da 064)',
+    igual(p.paramsCriarDoCrm({ linhaId: 'l', escolha: 'x', nome: 'N', dataInicio: '2026-03-02', datasEtapas: [{ etapa_id: '1', inicio: '2026-03-02', prazo: '2026-03-03' }] }),
+      { p_crm_linha_id: 'l', p_precificacao_id: 'x', p_sem_etapas: false, p_nome: 'N', p_data_inicio: '2026-03-02', p_datas_etapas: [{ etapa_id: '1', inicio: '2026-03-02', prazo: '2026-03-03' }] })
+    && igual(p.paramsCriarDoCrm({ linhaId: 'l', escolha: 'sem', nome: '' }),
+      { p_crm_linha_id: 'l', p_precificacao_id: null, p_sem_etapas: true, p_nome: null })
+    && igual(p.paramsCriarDoCrm({ linhaId: 'l', escolha: 'sem', nome: '', dataInicio: '2026-03-02', datasEtapas: [{ etapa_id: '1' }] }),
+      { p_crm_linha_id: 'l', p_precificacao_id: null, p_sem_etapas: true, p_nome: null, p_data_inicio: '2026-03-02' })
+    && igual(p.paramsCriarDoCrm({ linhaId: 'l', escolha: 'x', nome: '', dataInicio: '', datasEtapas: [{ etapa_id: '1' }] }),
+      { p_crm_linha_id: 'l', p_precificacao_id: 'x', p_sem_etapas: false, p_nome: null }))
+}
+
+// ── valor da proposta × valor de fechamento (src/utils/fechamento.js) ──
+{
+  const fe = await import(pathToFileURL(path.join(raiz, 'src/utils/fechamento.js')).href)
+  confere('fechamento: vazio ≠ 0', fe.numeroOuNulo(0) === 0 && fe.numeroOuNulo('0') === 0 && fe.numeroOuNulo('') === null && fe.numeroOuNulo(null) === null && fe.numeroOuNulo(undefined) === null && fe.numeroOuNulo('abc') === null)
+  confere('fechamento: lê valor digitado (1234.5, 1.234,50, R$ 12.500, 0)',
+    fe.lerValorDigitado('1234.5') === 1234.5 && fe.lerValorDigitado('1.234,50') === 1234.5 && fe.lerValorDigitado('R$ 12.500') === 12500
+    && fe.lerValorDigitado('0') === 0 && fe.lerValorDigitado('0,00') === 0 && fe.lerValorDigitado(980) === 980)
+  confere('fechamento: valor digitado inválido ou negativo = vazio', [null, '', '  ', '-10', 'abc', '1,2,3', -5].every(v => fe.lerValorDigitado(v) === null))
+  confere('fechamento: valor = só o de fechamento (071); vazio = null, sem reserva na proposta; 0 é 0',
+    fe.valorEfetivoFechamento(900) === 900 && fe.valorEfetivoFechamento(0) === 0 && fe.valorEfetivoFechamento(null) === null
+    && fe.valorEfetivoFechamento('') === null && fe.valorEfetivoFechamento('700') === 700)
+  const dm = fe.descontoMedio([
+    { valorProposta: 1000, valorFechamento: 900 }, { valorProposta: 500, valorFechamento: 0 },
+    { valorProposta: 700, valorFechamento: null }, { valorProposta: null, valorFechamento: 300 }, { valorProposta: 400, valorFechamento: 350 },
+  ])
+  confere('desconto médio: só negócios com os dois valores (0 conta)', dm.qtd === 3 && Math.abs(dm.medio - 650 / 3) < 1e-9 && Math.abs(dm.pct - 650 / 1900 * 100) < 1e-9, dm)
+  confere('desconto médio: sem dados → nulo', fe.descontoMedio([{ valorProposta: 100, valorFechamento: null }]).medio === null && fe.descontoMedio([]).qtd === 0)
+  confere('popup só ao ENTRAR em Fechado', fe.pedeFechamento('Aguardando', 'Fechado') && !fe.pedeFechamento('Fechado', 'Fechado') && !fe.pedeFechamento('Fechado', 'Perdido') && fe.pedeFechamento(undefined, 'Fechado'))
+  const ids = { status: 's', dataFechamento: 'd', valorFechamento: 'v' }
+  confere('sair de Fechado limpa data e valor de fechamento', igual(fe.efeitoTrocaStatus({ s: 'Fechado', d: '2026-01-02', v: 900 }, ids, 'Perdido', '2026-12-14'), { d: null, v: null }))
+  confere('entrar em Fechado sem popup: data de hoje se vazia; outras trocas não mexem',
+    igual(fe.efeitoTrocaStatus({ s: 'Aguardando' }, ids, 'Fechado', '2026-12-14'), { d: '2026-12-14' })
+    && igual(fe.efeitoTrocaStatus({ s: 'Aguardando' }, ids, 'Perdido', '2026-12-14'), {}))
+  confere('confirmar popup: grava status, valor (0 aceito) e data; sem valor ou data não grava',
+    igual(fe.camposDoFechamento(ids, 's', { valor: '1.234,50', data: '2026-12-14' }), { s: 'Fechado', v: 1234.5, d: '2026-12-14' })
+    && igual(fe.camposDoFechamento(ids, 's', { valor: '0', data: '2026-12-14' }), { s: 'Fechado', v: 0, d: '2026-12-14' })
+    && fe.camposDoFechamento(ids, 's', { valor: '', data: '2026-12-14' }) === null && fe.camposDoFechamento(ids, 's', { valor: '10', data: '' }) === null)
+  const linhas = [
+    { id: 'a', s: 'Aguardando', p: 1000, c: 'Ana' }, { id: 'b', s: 'Aguardando', p: '', c: 'Bia' },
+    { id: 'c', s: 'Fechado', p: null, c: 'Caio' }, { id: 'd', s: 'Aguardando', p: 0, c: '' }, { id: 'e', s: 'Perdido', c: 'Edu' },
+  ]
+  const sep = fe.separarFechamentoEmMassa(linhas, ['a', 'b', 'c', 'd', 'e', 'x'], { status: 's', proposta: 'p', cliente: 'c' })
+  confere('massa → Fechado: com proposta (0 inclusive) e já fechados passam; sem proposta são listados',
+    igual(sep.aplicar, ['a', 'c', 'd']) && igual(sep.pulados, [{ id: 'b', nome: 'Bia' }, { id: 'e', nome: 'Edu' }]), sep)
+  confere('lista curta de nomes', fe.listarNomes(['A']) === 'A' && fe.listarNomes(['A', 'B']) === 'A e B' && fe.listarNomes(['A', 'B', 'C', 'D', 'E']) === 'A, B, C e mais 2')
 }
 
 console.log(falhas ?`\n${falhas} de ${total} testes FALHARAM` : `OK — ${total} testes passaram`)

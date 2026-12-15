@@ -12,7 +12,10 @@ import { DatePicker } from '../components/DatePicker.jsx'
 import { carregarCalculoPrecificacao } from '../hooks/usePrecificacaoCalculo.js'
 import { duplicarPrecificacao } from '../utils/duplicar.js'
 import { formatarTelefone, mascaraTelefone, telefoneParaSalvar } from '../utils/telefone.js'
-import { STATUS_FECHADO, ordenarPrecificacoes, paramsCriarDoCrm } from '../utils/projetos.js'
+import { STATUS_FECHADO, ordenarPrecificacoes, paramsCriarDoCrm, hojeSP } from '../utils/projetos.js'
+import { CampoData } from '../components/FechamentoModal.jsx'
+import { lerValorDigitado, numeroOuNulo, temValor } from '../utils/fechamento.js'
+import { calcularDatasEtapas, datasParaCriarProjeto, temPrazoEmEtapas, fmtDiaMes } from '../utils/prazosEtapas.js'
 import './CRMDrawer.css'
 
 function fmtDateTime(iso) {
@@ -134,15 +137,49 @@ function TagsField({ col, value, onChange }) {
   )
 }
 
-function DrawerField({ col, value, onChange, onAddOption, clientes, activeEmpresaId, onClientCreate, autoFocus }) {
+function fmtDinheiro2(v) {
+  return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+function CampoDinheiro({ col, value, onCommit, desabilitado, dica }) {
+  const [editando, setEditando] = useState(false)
+  const [texto, setTexto] = useState('')
+  const preenchido = temValor(value)
+  const idDica = `dr-dica-${col.id}`
+  return (
+    <div className={`dr-field${desabilitado ? ' dr-field-desabilitado' : ''}`}>
+      <label className="dr-label" htmlFor={`dr-${col.id}`}>{col.name}</label>
+      <input
+        id={`dr-${col.id}`}
+        className="dr-input dr-input-dinheiro"
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        disabled={desabilitado}
+        aria-describedby={dica ? idDica : undefined}
+        value={editando ? texto : (preenchido ? fmtDinheiro2(numeroOuNulo(value)) : '')}
+        placeholder={desabilitado ? '—' : 'Informar valor'}
+        onFocus={() => { setTexto(preenchido ? String(numeroOuNulo(value)).replace('.', ',') : ''); setEditando(true) }}
+        onChange={e => setTexto(e.target.value)}
+        // texto inválido não apaga o valor salvo: só volta a mostrar o anterior
+        onBlur={() => { setEditando(false); if (texto.trim() === '' || lerValorDigitado(texto) !== null) onCommit(texto) }}
+        onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+      />
+      {dica && <span className="dr-campo-dica" id={idDica}>{dica}</span>}
+    </div>
+  )
+}
+
+function DrawerField({ col, value, onChange, onAddOption, clientes, activeEmpresaId, onClientCreate, autoFocus, desabilitado = false, dica }) {
   const [localVal, setLocalVal] = useState(value ?? '')
   const inputRef = useRef(null)
 
   useEffect(() => { setLocalVal(value ?? '') }, [value])
 
   function commit(v) {
-    const parsed = col.type === 'money' || col.type === 'number' ? (v === '' ? null : Number(String(v).replace(/\D/g, '')) || null) : v
-    if (parsed !== value) onChange(col, parsed)
+    // dinheiro: vazio = null, 0 = 0 (o valor de fechamento diferencia os dois)
+    const parsed = col.type === 'money' ? lerValorDigitado(v) : col.type === 'number' ? numeroOuNulo(v) : v
+    const igual = col.type === 'money' || col.type === 'number' ? parsed === numeroOuNulo(value) : parsed === value
+    if (!igual) onChange(col, parsed)
   }
 
   // ── date ──
@@ -160,22 +197,10 @@ function DrawerField({ col, value, onChange, onAddOption, clientes, activeEmpres
   }
 
   // ── money ──
+  // Fora do foco mostra "R$ 1.100,00"; no foco, o número para editar.
+  // Vazio ≠ 0: vazio mostra o placeholder "Informar valor"; 0 mostra R$ 0,00.
   if (col.type === 'money') {
-    return (
-      <div className="dr-field">
-        <label className="dr-label">{col.name}</label>
-        <input
-          className="dr-input"
-          type="number"
-          min="0"
-          step="100"
-          value={localVal ?? ''}
-          onChange={e => setLocalVal(e.target.value)}
-          onBlur={e => commit(e.target.value)}
-          placeholder="R$ 0"
-        />
-      </div>
-    )
+    return <CampoDinheiro col={col} value={value} onCommit={commit} desabilitado={desabilitado} dica={dica} />
   }
 
   // ── client: delegado ao componente dedicado ──
@@ -241,15 +266,50 @@ function fmtDia(iso) {
   return iso ? new Date(iso).toLocaleDateString('pt-BR') : ''
 }
 
-// Modal compacto: nome do projeto + precificação de origem (ou sem etapas).
-// O servidor (projeto_criar_da_precificacao, migration_064) valida tudo e,
-// se o negócio já tiver projeto, devolve o existente.
+// Modal compacto: nome do projeto + precificação de origem (ou sem etapas) +
+// data de início do projeto (migration_068). Com a data de início, as etapas
+// que têm prazo na precificação recebem início e prazo (calcularDatasEtapas,
+// utils/prazosEtapas.js); a prévia aparece aqui antes de criar. Sem a data,
+// o projeto nasce sem datas, como antes (não bloqueia).
+// O servidor (projeto_criar_da_precificacao, migrations 064/068) valida tudo
+// e, se o negócio já tiver projeto, devolve o existente.
+
+// motivo de uma etapa com prazo ficar sem datas, em poucas palavras
+const MOTIVO_SEM_DATA = {
+  semDias: 'sem prazo na precificação',
+  refRemovida: 'a etapa de referência foi excluída',
+  refDepois: 'a etapa de referência vem depois desta',
+  refSemDatas: 'a etapa de referência não tem datas',
+}
+
+// etapas (com prazos) da precificação escolhida
+function useEtapasComPrazo(precificacaoId) {
+  const [etapas, setEtapas] = useState([])
+  useEffect(() => {
+    setEtapas([])
+    if (!supabaseReady || !precificacaoId || precificacaoId === 'sem') return
+    let vivo = true
+    supabase.from('precificacao_etapas').select('id, nome, ordem, prazo_dias, prazo_tipo, prazo_apos_etapa_id')
+      .eq('precificacao_id', precificacaoId).order('ordem').order('id')
+      .then(({ data, error }) => { if (vivo && !error) setEtapas(data || []) })
+    return () => { vivo = false }
+  }, [precificacaoId])
+  return etapas
+}
 function CriarProjetoModal({ linhaId, nomeInicial, precificacoes, carregandoPrecif, onClose, onCriado }) {
   const toast = useToast()
   const lista = useMemo(() => ordenarPrecificacoes(precificacoes), [precificacoes])
   const [nome, setNome] = useState(nomeInicial)
   const [escolha, setEscolha] = useState(() => lista[0]?.id || 'sem')
   const [salvando, setSalvando] = useState(false)
+  const [dataInicio, setDataInicio] = useState(() => hojeSP())
+  const etapasPrazo = useEtapasComPrazo(escolha)
+  const comPrazo = temPrazoEmEtapas(etapasPrazo)
+  const calculadas = useMemo(() => calcularDatasEtapas(etapasPrazo, dataInicio || null), [etapasPrazo, dataInicio])
+  const anoInicio = dataInicio ? Number(dataInicio.slice(0, 4)) : null
+  // com etapas, a data de início é obrigatória (é dela que saem as datas)
+  const comEtapas = escolha !== 'sem' && etapasPrazo.length > 0
+  const faltaData = comEtapas && !dataInicio
 
   // a lista pode chegar depois de abrir: marca a mais recente
   useEffect(() => { if (escolha === 'sem' && lista[0]) setEscolha(lista[0].id) }, [lista[0]?.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -262,9 +322,10 @@ function CriarProjetoModal({ linhaId, nomeInicial, precificacoes, carregandoPrec
   }, [salvando, onClose])
 
   async function criar() {
-    if (salvando) return
+    if (salvando || faltaData) return
     setSalvando(true)
-    const { data, error } = await supabase.rpc('projeto_criar_da_precificacao', paramsCriarDoCrm({ linhaId, escolha, nome }))
+    const datasEtapas = escolha !== 'sem' && dataInicio ? datasParaCriarProjeto(calculadas) : null
+    const { data, error } = await supabase.rpc('projeto_criar_da_precificacao', paramsCriarDoCrm({ linhaId, escolha, nome, dataInicio, datasEtapas }))
     setSalvando(false)
     if (error || !data) {
       toast(['P0001', '42501'].includes(error?.code) && error.message ? error.message : 'Não foi possível criar o projeto')
@@ -282,6 +343,12 @@ function CriarProjetoModal({ linhaId, nomeInicial, precificacoes, carregandoPrec
           <label className="modal-label" htmlFor="drp-nome">Nome do projeto</label>
           <input id="drp-nome" className="modal-input" maxLength={200} value={nome}
             onChange={e => setNome(e.target.value)} placeholder="Nome do cliente" />
+        </div>
+        <div className="modal-field">
+          <span className="modal-label" id="drp-inicio-rotulo">
+            Data de início do projeto{comEtapas && <span className="drp-obrig" aria-hidden="true"> *</span>}
+          </span>
+          <CampoData value={dataInicio} onChange={setDataInicio} ariaLabel={`Data de início do projeto${comEtapas ? ' (obrigatória)' : ''}`} obrigatorio={comEtapas} />
         </div>
         <fieldset className="drp-opcoes">
           <legend className="modal-label">Etapas e tarefas</legend>
@@ -303,10 +370,25 @@ function CriarProjetoModal({ linhaId, nomeInicial, precificacoes, carregandoPrec
             </span>
           </label>
         </fieldset>
-        <p className="drp-dica">Cliente, cidade, valor e data de fechamento são copiados do CRM: mudar o CRM depois não muda o projeto.</p>
+        {faltaData && (
+          <p className="drp-aviso" role="status">Informe a data de início para preencher as datas das etapas.</p>
+        )}
+        {escolha !== 'sem' && comPrazo && dataInicio && (
+          <ul className="drp-previa" aria-label="Datas das etapas">
+            {calculadas.map((c) => (
+              <li key={c.id}>
+                <span className="drp-previa-nome">{c.nome || 'Etapa sem nome'}:</span>{' '}
+                {c.inicio
+                  ? <>{fmtDiaMes(c.inicio, anoInicio)} → {fmtDiaMes(c.prazo, anoInicio)}</>
+                  : <span className="drp-previa-sem">sem datas ({MOTIVO_SEM_DATA[c.motivo] || 'verifique o prazo'})</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="drp-dica">Cliente, cidade, valor e data de fechamento são copiados do CRM: mudar o CRM depois não muda o projeto.{comPrazo ? ' As datas das etapas são calculadas uma vez, ao criar; depois são editadas à mão no projeto.' : ''}</p>
         <div className="modal-actions">
           <button className="btn-cancel" type="button" onClick={onClose} disabled={salvando}>Cancelar</button>
-          <button className="btn-primary" type="button" onClick={criar} disabled={salvando || carregandoPrecif}>
+          <button className="btn-primary" type="button" onClick={criar} disabled={salvando || carregandoPrecif || faltaData}>
             {salvando ? 'Criando…' : 'Criar projeto'}
           </button>
         </div>
@@ -557,6 +639,8 @@ export default function CRMDrawer({ row, columns, onClose, onSave, onUpdateCell,
                 activeEmpresaId={activeEmpresaId}
                 onClientCreate={onClientCreate}
                 autoFocus={isNew && col.slug === 'cliente'}
+                desabilitado={col.slug === 'valor_fechamento' && !fechado}
+                dica={col.slug === 'valor_fechamento' && !fechado ? 'Preenchido ao mudar o status para Fechado.' : undefined}
               />
             ))}
           </div>

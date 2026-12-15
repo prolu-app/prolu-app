@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useToast } from '../contexts/ToastContext.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { supabase, supabaseReady, fetchAllRows } from '../services/supabaseClient.js'
-import { listarFechamentos, fechamentosLocais } from '../services/fechamentos.js'
+import { listarFechamentos, fechamentosLocais, somarFechamentos } from '../services/fechamentos.js'
 import { CRM_COLUMNS, CRM_ROWS } from '../data/seed.js'
 import { useSomenteLeitura } from '../components/BloqueioPlano.jsx'
 import {
@@ -17,6 +17,9 @@ const YEAR_MAX = CURRENT_YEAR + 10
 const Q_LABELS = ['Q1', 'Q2', 'Q3', 'Q4']
 const Q_RANGES = ['Jan – Mar', 'Abr – Jun', 'Jul – Set', 'Out – Dez']
 
+// Os 6 padrão. No banco quem cria é indicadores_garantir_padrao (migration_070),
+// com a MESMA lista (identificador estável = fonte_coluna); aqui a lista só
+// serve para o modo demonstração e a vitrine em memória (nada é gravado).
 const INDICADORES_PADRAO = [
   { nome: 'Faturamento', unidade: 'R$', grupo: 'Financeiro', tipo: 'automatico', fonte_coluna: 'faturamento', meta: 0 },
   { nome: 'Ticket médio', unidade: 'R$', grupo: 'Financeiro', tipo: 'automatico', fonte_coluna: 'ticket_medio', meta: 0 },
@@ -120,18 +123,20 @@ function filterFechamentosByRange(fechamentos, range) {
 
 /* ── cálculo dos indicadores automáticos, derivados do CRM ──
    registros: linhas do período filtradas por data_entrada (pedidos, propostas, taxa de conversão)
-   fechamentos: fonte única (fn_fechamentos) — { dataFechamento, valor } no período
-                (faturamento, projetos fechados, ticket médio) */
+   fechamentos: fonte única (fn_fechamentos) — { dataFechamento, valor } no período, com
+                valor = valor de fechamento (null = vazio); totais pela regra única
+                (somarFechamentos): faturamento, projetos fechados, ticket médio */
 function computeAutoValue(key, registros, fechamentos, colMap) {
   const sid = colMap['status']
   const pid = colMap['proposta']
   if (!sid) return null
   // período sem nenhum movimento (ex: trimestre futuro) mostra "—"; com movimento, mostra o número (inclusive 0)
   const semMovimento = !registros.length && !fechamentos.length
-  const valorFechado = fechamentos.reduce((s, f) => s + f.valor, 0)
+  const tot = somarFechamentos(fechamentos)
   const fechadosPorEntrada = registros.filter(r => r[sid] === 'Fechado')
-  if (key === 'faturamento') return semMovimento ? null : valorFechado
-  if (key === 'ticket_medio') return fechamentos.length ? Math.round(valorFechado / fechamentos.length) : null
+  if (key === 'faturamento') return semMovimento ? null : tot.valor
+  // ticket = valor de fechamento ÷ fechados com valor > 0; nenhum → "—"
+  if (key === 'ticket_medio') return tot.ticket === null ? null : Math.round(tot.ticket)
   if (key === 'projetos_fechados') return semMovimento ? null : fechamentos.length
   if (key === 'pedidos_orcamento') return registros.length ? registros.length : null
   if (key === 'taxa_conversao') {
@@ -152,7 +157,7 @@ function localSeedState() {
 
 export default function Indicadores() {
   const toast = useToast()
-  const { user, activeEmpresaId } = useAuth()
+  const { user, activeEmpresaId, impersonatedEmpresaId } = useAuth()
   const somenteLeitura = useSomenteLeitura()
   const [year, setYear] = useState(CURRENT_YEAR)
   const [currentQ, setCurrentQ] = useState(currentQuarterFor(CURRENT_YEAR))
@@ -167,6 +172,10 @@ export default function Indicadores() {
   const [editingMetaId, setEditingMetaId] = useState(null)
   const [metaDraft, setMetaDraft] = useState('')
   const indIdsRef = useRef([])
+  // padrão só em memória (vitrine, ou quem não grava neste escritório, ex.: prolu_admin
+  // entrando como escritório sem indicadores): edições ficam locais, nada vai ao banco
+  const emMemoriaRef = useRef(false)
+  const [emMemoria, setEmMemoria] = useState(false) // espelho do ref, para a tela
   const isFirstYear = useRef(true)
   const localMetasRef = useRef([])
   const localResultadosRef = useRef([])
@@ -179,32 +188,8 @@ export default function Indicadores() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [year])
 
-  async function seedIndicadoresPadrao(empresaId, ano) {
-    const { data: indRows, error: indErr } = await supabase.from('indicadores').insert(
-      INDICADORES_PADRAO.map(d => ({ empresa_id: empresaId, nome: d.nome, unidade: d.unidade, grupo: d.grupo, tipo: d.tipo, fonte_coluna: d.fonte_coluna }))
-    ).select('*')
-    if (indErr || !indRows) return null
-    const metaPayload = indRows.map(row => {
-      const def = INDICADORES_PADRAO.find(d => d.nome === row.nome)
-      return { indicador_id: row.id, ano, meta: def?.meta ?? 0 }
-    })
-    await supabase.from('indicador_metas').insert(metaPayload)
-    return indRows
-  }
-
-  async function ensurePropostasEnviadas(empresaId, indRows) {
-    if (indRows.some(r => r.nome === 'Propostas enviadas')) return indRows
-    const def = INDICADORES_PADRAO.find(d => d.nome === 'Propostas enviadas')
-    const { data: indRow, error: indErr } = await supabase.from('indicadores').insert({
-      empresa_id: empresaId, nome: def.nome, unidade: def.unidade, grupo: def.grupo, tipo: def.tipo, fonte_coluna: def.fonte_coluna,
-    }).select('*').single()
-    if (indErr || !indRow) return indRows
-    await supabase.from('indicador_metas').insert({ indicador_id: indRow.id, ano: CURRENT_YEAR, meta: def.meta ?? 0 })
-    return [...indRows, indRow]
-  }
-
   async function loadAno(y, ids) {
-    if (!supabaseReady || !activeEmpresaId) {
+    if (!supabaseReady || !activeEmpresaId || emMemoriaRef.current) {
       setMetas(localMetasRef.current.filter((m) => m.ano === y))
       setResultados(localResultadosRef.current.filter((r) => r.ano === y))
       return
@@ -221,6 +206,8 @@ export default function Indicadores() {
   }
 
   async function init() {
+    emMemoriaRef.current = false
+    setEmMemoria(false)
     if (!supabaseReady || !activeEmpresaId) {
       const { indicadoresLocal, metasLocal, resultadosLocal } = localSeedState()
       localMetasRef.current = metasLocal
@@ -233,6 +220,15 @@ export default function Indicadores() {
       return
     }
     setLoading(true)
+    // Os padrão que faltarem são criados NO BANCO, numa chamada idempotente
+    // (índice único + insert … on conflict do nothing, migration_070): duas abas
+    // ou o StrictMode chamando ao mesmo tempo não duplicam. A função só grava no
+    // escritório do próprio usuário (master/prolu_admin) com o plano liberando;
+    // fora disso não faz nada. A tela não decide mais "tem 0, então grava".
+    if (!somenteLeitura) {
+      const { error: padErr } = await supabase.rpc('indicadores_garantir_padrao', { p_empresa_id: activeEmpresaId })
+      if (padErr) toast('Não foi possível preparar os indicadores')
+    }
     const [{ data: dbCols }, { data: linhas }, { data: indData, error: indErr }] = await Promise.all([
       supabase.from('crm_colunas').select('*').eq('empresa_id', activeEmpresaId).order('ordem'),
       fetchAllRows(() => supabase.from('crm_linhas').select('id, valores').eq('empresa_id', activeEmpresaId).order('id')),
@@ -243,11 +239,14 @@ export default function Indicadores() {
 
     if (indErr) { toast('Não foi possível carregar os indicadores'); setLoading(false); return }
 
-    let indRows = indData || []
-    // vitrine (plano sem o recurso): sem indicadores gravados, mostra os padrão
-    // em memória (os automáticos já calculados do CRM real) — sem gravar nada
-    if (somenteLeitura && indRows.length === 0) {
+    const indRows = indData || []
+    // sem indicadores gravados (vitrine sem o plano, ou quem não grava neste
+    // escritório): mostra os padrão em memória, com os automáticos já
+    // calculados do CRM real — sem gravar nada
+    if (indRows.length === 0) {
       const { indicadoresLocal, metasLocal } = localSeedState()
+      emMemoriaRef.current = true
+      setEmMemoria(true)
       localMetasRef.current = metasLocal
       localResultadosRef.current = []
       indIdsRef.current = []
@@ -257,12 +256,6 @@ export default function Indicadores() {
       setLoading(false)
       return
     }
-    if (indRows.length === 0) {
-      const seeded = await seedIndicadoresPadrao(activeEmpresaId, year)
-      if (!seeded) { toast('Não foi possível preparar os indicadores'); setLoading(false); return }
-      indRows = seeded
-    }
-    if (!somenteLeitura) indRows = await ensurePropostasEnviadas(activeEmpresaId, indRows)
     indIdsRef.current = indRows.map(r => r.id)
     setIndicadores(indRows)
     await loadAno(year, indIdsRef.current)
@@ -287,7 +280,7 @@ export default function Indicadores() {
 
   const fechAno = useMemo(() => (supabaseReady && activeEmpresaId)
     ? fechRemoto
-    : fechamentosLocais(allRows, { status: colMap['status'], dataFechamento: colMap['data_fechamento'], valor: colMap['valor'] }, `${year}-01-01`, `${year}-12-31`),
+    : fechamentosLocais(allRows, { status: colMap['status'], dataFechamento: colMap['data_fechamento'], valor: colMap['valor'], valorFechamento: colMap['valor_fechamento'] }, `${year}-01-01`, `${year}-12-31`),
   [fechRemoto, allRows, colMap, year, activeEmpresaId])
 
   const kpis = useMemo(() => {
@@ -327,6 +320,9 @@ export default function Indicadores() {
   }, [indicadores, metas, resultados, allRows, fechAno, colMap, year])
 
   const fatKpi = kpis.find((k) => k.tipo === 'automatico' && k.fonteColuna === 'faturamento')
+  // fechados do ano com o "Valor de fechamento" vazio: contam como fechamento,
+  // mas ficam fora do Faturamento e do Ticket médio (R$ 0 não entra aqui)
+  const semValorFechamento = useMemo(() => somarFechamentos(fechAno).qtdSemValor, [fechAno])
   const proj = fatKpi && fatKpi.acumulado !== null ? Math.round((fatKpi.acumulado / ytdQuarterCount(year)) * 4) : null
 
   const groups = kpis.reduce((acc, k) => {
@@ -346,7 +342,7 @@ export default function Indicadores() {
       return [...others, entry]
     })
     toast('Resultado salvo')
-    if (!supabaseReady || !activeEmpresaId) {
+    if (!supabaseReady || !activeEmpresaId || emMemoriaRef.current) {
       localResultadosRef.current = [
         ...localResultadosRef.current.filter((r) => !(r.indicador_id === indicadorId && r.ano === year && r.trimestre === trimestre)),
         entry,
@@ -369,7 +365,7 @@ export default function Indicadores() {
       return [...others, entry]
     })
     toast('Meta salva')
-    if (!supabaseReady || !activeEmpresaId) {
+    if (!supabaseReady || !activeEmpresaId || emMemoriaRef.current) {
       localMetasRef.current = [
         ...localMetasRef.current.filter((m) => !(m.indicador_id === indicadorId && m.ano === year)),
         entry,
@@ -399,7 +395,7 @@ export default function Indicadores() {
     const meta = parseFloat(form.meta)
     if (!form.name.trim() || isNaN(meta)) { toast('Preencha nome e meta'); return }
     const nome = form.name.trim()
-    if (!supabaseReady || !activeEmpresaId) {
+    if (!supabaseReady || !activeEmpresaId || emMemoriaRef.current) {
       const id = 'i' + Date.now()
       const newMeta = { indicador_id: id, ano: year, meta }
       setIndicadores((prev) => [...prev, { id, nome, unidade: form.unit, grupo: 'Outros', tipo: form.tipo, fonte_coluna: null }])
@@ -438,6 +434,10 @@ export default function Indicadores() {
         <div>
           <div className="page-title">Indicadores</div>
           <div className="page-sub">Meta anual, fechamento trimestral. Atualiza a cada 3 meses.</div>
+          {/* prolu_admin entrando como escritório, com os indicadores só em memória */}
+          {emMemoria && impersonatedEmpresaId != null && !somenteLeitura && (
+            <div className="ind-aviso-leitura">Você está vendo este escritório; alterações não são salvas.</div>
+          )}
         </div>
         <div className="ind-header-right">
           <div className="year-pill">
@@ -465,6 +465,11 @@ export default function Indicadores() {
         <div>
           <div className="proj-label">Acumulado</div>
           <div className="proj-val">{fatKpi && fatKpi.acumulado !== null ? fmtFull(fatKpi.acumulado, 'R$') : '—'}</div>
+          {semValorFechamento > 0 && (
+            <div className="proj-aviso">
+              {semValorFechamento} {semValorFechamento === 1 ? 'fechado' : 'fechados'} em {year} sem valor de fechamento
+            </div>
+          )}
         </div>
         <div className="proj-divider" />
         <div>

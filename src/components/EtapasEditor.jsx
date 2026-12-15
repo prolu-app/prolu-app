@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { IconPlus, IconChevronDown, IconTrash } from './Icons.jsx'
+import PrazoEtapaCampos from './PrazoEtapaCampos.jsx'
 import './EtapasEditor.css'
 
 const MOBILE_BREAKPOINT = 860
@@ -42,12 +43,14 @@ function posicaoDrag(ev) {
 // que resolve pra ele), pra abrir o nome já em edição com foco automático.
 // Usado na aba "Etapas" de PrecificacaoDetalhe, em ModelosEtapas e em
 // AdminModelosPrecificacao.
+// onSetEtapaPrazo(etapaId, campos): opcional; quando vem (só a precificação),
+// cada etapa mostra os campos de prazo (dias, úteis/corridos, referência).
 export default function EtapasEditor({
   etapas,
   onAddEtapa, onRenameEtapa, onDeleteEtapa, onReorderEtapas,
   onAddTarefa, onRenameTarefa, onSetTarefaHoras, onDeleteTarefa, onReorderTarefas,
   onAddSubtarefa, onRenameSubtarefa, onSetSubtarefaHoras, onDeleteSubtarefa, onReorderSubtarefas,
-  onImportModelo, readOnly = false,
+  onImportModelo, onSetEtapaPrazo, readOnly = false,
 }) {
   const [collapsed, setCollapsed] = useState(() => new Set())
   const [editando, setEditando] = useState(null) // `${tipo}:${id}`
@@ -111,7 +114,16 @@ export default function EtapasEditor({
 
       {etapas.length === 0 && <p className="ee-empty">Nenhuma etapa cadastrada ainda.</p>}
 
-      <div className="ee-etapas">
+      {/* cabeçalho das colunas, uma vez só (some no mobile) */}
+      {etapas.length > 0 && (
+        <div className={`ee-cabecalho${onSetEtapaPrazo ? ' ee-com-prazo' : ''}`} aria-hidden="true">
+          <span className="ee-cab-nome">Etapa</span>
+          {onSetEtapaPrazo && <span className="ee-cab-prazo">Prazo da etapa</span>}
+          <span className="ee-cab-horas">Horas estimadas</span>
+        </div>
+      )}
+
+      <div className={`ee-etapas${onSetEtapaPrazo ? ' ee-com-prazo' : ''}`}>
         {etapas.map((e) => {
           const isCollapsed = collapsed.has(e.id)
           const overEtapa = dragOverEtapa?.id === e.id ? dragOverEtapa.position : null
@@ -161,7 +173,10 @@ export default function EtapasEditor({
                       : <span className="ee-nome-vazio">Sem nome</span>}
                   </span>
                 )}
-                <span className="ee-soma">Σ {subtotalEtapa(e)}h</span>
+                {onSetEtapaPrazo && (
+                  <PrazoEtapaCampos etapa={e} etapas={etapas} readOnly={readOnly} onSalvar={(campos) => onSetEtapaPrazo(e.id, campos)} />
+                )}
+                <span className="ee-soma" title="Soma das horas das tarefas (calculada)"><span className="ee-soma-rotulo">Total</span> {subtotalEtapa(e)}h</span>
                 {!readOnly && (
                   <button
                     className="ee-del-btn btn-delete"
@@ -222,14 +237,18 @@ export default function EtapasEditor({
                           </span>
                         )}
                         <span className="ee-tarefa-horas">
-                          <input
-                            type="number" min="0" step="0.5"
-                            className="ee-horas-input"
-                            defaultValue={t.horas || 0}
-                            disabled={readOnly}
-                            onFocus={(ev) => { if (!t.horas) ev.target.select() }}
-                            onBlur={(ev) => onSetTarefaHoras(t.id, Number(ev.target.value) || 0)}
-                          />h
+                          <label className="ee-campo ee-campo-horas">
+                            <input
+                              type="number" min="0" step="0.5"
+                              className="ee-campo-input"
+                              defaultValue={t.horas || 0}
+                              disabled={readOnly}
+                              aria-label={`Horas estimadas da tarefa “${t.nome || 'sem nome'}”`}
+                              onFocus={(ev) => { if (!t.horas) ev.target.select() }}
+                              onBlur={(ev) => onSetTarefaHoras(t.id, Number(ev.target.value) || 0)}
+                            />
+                            <span className="ee-campo-unidade" aria-hidden="true">h</span>
+                          </label>
                           {(t.subtarefas || []).length > 0 && (
                             <span className="ee-tarefa-sub-total"> + {(t.subtarefas || []).reduce((s, st) => s + (st.horas || 0), 0)}h sub = {subtotalTarefa(t)}h</span>
                           )}
@@ -293,15 +312,18 @@ export default function EtapasEditor({
                                     : <span className="ee-nome-vazio">Sem nome</span>}
                                 </span>
                               )}
-                              <input
-                                type="number" min="0" step="0.5"
-                                className="ee-horas-input"
-                                defaultValue={st.horas || 0}
-                                disabled={readOnly}
-                                onFocus={(ev) => { if (!st.horas) ev.target.select() }}
-                                onBlur={(ev) => onSetSubtarefaHoras(st.id, Number(ev.target.value) || 0)}
-                              />
-                              <span className="ee-h-suffix">h</span>
+                              <label className="ee-campo ee-campo-horas">
+                                <input
+                                  type="number" min="0" step="0.5"
+                                  className="ee-campo-input"
+                                  defaultValue={st.horas || 0}
+                                  disabled={readOnly}
+                                  aria-label={`Horas estimadas da subtarefa “${st.nome || 'sem nome'}”`}
+                                  onFocus={(ev) => { if (!st.horas) ev.target.select() }}
+                                  onBlur={(ev) => onSetSubtarefaHoras(st.id, Number(ev.target.value) || 0)}
+                                />
+                                <span className="ee-campo-unidade" aria-hidden="true">h</span>
+                              </label>
                               {!readOnly && (
                                 <button
                                   className="ee-del-btn btn-delete"

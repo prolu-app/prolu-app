@@ -124,6 +124,10 @@ export const CRM_COLUMNS = [
     slug: 'valor',           width: 150, editableOptions: false, options: [],
   },
   {
+    id: '__valor_fech', name: 'Valor de fechamento', type: 'money', fixed: true,
+    slug: 'valor_fechamento', width: 170, editableOptions: false, options: [],
+  },
+  {
     id: '__proposta',   name: 'Recebeu proposta?',  type: 'select', fixed: true,
     slug: 'proposta',        width: 160, editableOptions: false,
     options: [
@@ -150,7 +154,7 @@ export const CRM_COLUMNS = [
 ]
 
 export const CRM_ROWS = [
-  { id: 'r1', __date: '2026-05-28', __client: 'Roberto Lima',      __segmento: 'Residencial', __tipo: 'Interiores',                 __origem: 'Indicação', __valor: 32000, __proposta: 'Sim',      __status: 'Fechado',             __date_close: '2026-06-15' },
+  { id: 'r1', __date: '2026-05-28', __client: 'Roberto Lima',      __segmento: 'Residencial', __tipo: 'Interiores',                 __origem: 'Indicação', __valor: 32000, __valor_fech: 30000, __proposta: 'Sim', __status: 'Fechado', __date_close: '2026-06-15' },
   { id: 'r2', __date: '2026-06-02', __client: 'Mariana e Felipe',  __segmento: 'Residencial', __tipo: 'Arquitetônico + Interiores', __origem: 'Indicação', __valor: 18000, __proposta: 'Pendente', __status: 'Proposta enviada',    __date_close: '' },
   { id: 'r3', __date: '2026-06-05', __client: 'Dra. Camila Rocha', __segmento: 'Comercial',   __tipo: 'Interiores',                 __origem: 'Instagram', __valor: 24000, __proposta: 'Não',      __status: 'Pedido de orçamento', __date_close: '' },
   { id: 'r4', __date: '2026-06-10', __client: 'Júlia Mendes',      __segmento: 'Residencial', __tipo: 'Arquitetônico',              __origem: 'Google',    __valor: 15000, __proposta: 'Não',      __status: 'Aguardando',          __date_close: '' },

@@ -192,13 +192,19 @@ export function ordenarPrecificacoes(lista) {
 
 // Parâmetros da RPC projeto_criar_da_precificacao a partir do modal.
 // escolha: id da precificação, 'sem' (sem etapas) ou vazio (a mais recente)
-export function paramsCriarDoCrm({ linhaId, escolha, nome }) {
+// dataInicio: início do projeto ('AAAA-MM-DD' ou vazio); datasEtapas: as
+// datas calculadas por calcularDatasEtapas (utils/prazosEtapas.js), só das
+// etapas que receberam datas (migration_068). Os dois só vão quando têm
+// valor: sem eles a chamada é a mesma da 064 (funciona antes e depois da 068).
+export function paramsCriarDoCrm({ linhaId, escolha, nome, dataInicio, datasEtapas }) {
   const sem = escolha === 'sem'
   return {
     p_crm_linha_id: linhaId,
     p_precificacao_id: sem || !escolha ? null : escolha,
     p_sem_etapas: sem,
     p_nome: String(nome || '').trim() || null,
+    ...(dataInicio ? { p_data_inicio: dataInicio } : {}),
+    ...(dataInicio && !sem && datasEtapas?.length ? { p_datas_etapas: datasEtapas } : {}),
   }
 }
 
@@ -510,4 +516,406 @@ export function montarResumoProjeto({ papel, outroEscritorio = false, itens, fin
   const aviso = avisoSituacao({ itens, situacao, podeEditar: podeEditarProjeto })
   if (!podeVerFinanceiro({ papel, outroEscritorio })) return { horas, aviso, financeiro: null }
   return { horas, aviso, financeiro: { fin: fin || null, margem: calcularMargem(fin, horas, { concluido }) } }
+}
+
+// ── Listas de Controle e Alinhamento (/projetos/tarefas) ──
+// Nada de R$ aqui: as listas leem só projetos (id, nome, situacao) e
+// projeto_itens; nunca projeto_financeiro.
+
+export const SELECT_PROJETO_LISTAS = 'id, nome, situacao'
+
+// Só projetos ATIVOS entram nas listas (pausado, concluído e arquivado ficam
+// de fora; gestor e comum nem recebem arquivados do servidor).
+export const projetoNasListas = (p) => p?.situacao === 'ativo'
+
+// Seletor de pessoa da aba "Por pessoa" (Controle): master, prolu_admin e
+// gestor começam em "Todos"; comum em "Meus itens". Todos podem trocar.
+export const PESSOA_TODOS = 'todos'
+export const PESSOA_MEUS = 'meus'
+export const PESSOA_SEM = 'sem'
+export function pessoaPadraoControle(papel) {
+  return papel === 'master' || papel === 'prolu_admin' || papel === 'gestor' ? PESSOA_TODOS : PESSOA_MEUS
+}
+
+// Dias de hoje até a data (AAAA-MM-DD), pelo calendário (sem fuso: as duas
+// datas já são dias de São Paulo — hojeSP). Negativo = já passou.
+export function diasAte(data, hoje = hojeSP()) {
+  if (!data) return null
+  const [a1, m1, d1] = hoje.split('-').map(Number)
+  const [a2, m2, d2] = data.split('-').map(Number)
+  return Math.round((Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) / 86400000)
+}
+
+// Ordem dentro de um grupo: atrasados primeiro (o mais antigo antes), depois
+// por prazo; sem prazo por último; empate pelo nome.
+export function ordenarPorUrgencia(lista, hoje = hojeSP()) {
+  return [...(lista || [])].sort((a, b) => {
+    const aa = itemAtrasado(a, hoje) ? 0 : 1
+    const ab = itemAtrasado(b, hoje) ? 0 : 1
+    if (aa !== ab) return aa - ab
+    if (!!a.prazo !== !!b.prazo) return a.prazo ? -1 : 1
+    if (a.prazo && b.prazo && a.prazo !== b.prazo) return a.prazo < b.prazo ? -1 : 1
+    return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR')
+  })
+}
+
+// Filtros comuns às duas listas.
+//   projetosPorId: Map(id → projeto) só com os projetos carregados
+//   incluirEtapas: false = só tarefas e subtarefas (padrão)
+//   mostrarConcluidos: false = some o que está concluído (padrão)
+//   status: 'abertos' (a fazer + fazendo) | 'a_fazer' | 'fazendo'
+//   projetoId: '' = todos
+//   pessoa: PESSOA_TODOS | PESSOA_MEUS | PESSOA_SEM | id da pessoa; usuarioId p/ "meus"
+export function filtrarItensLista(itens, projetosPorId, {
+  incluirEtapas = false, mostrarConcluidos = false, status = 'abertos', projetoId = '', pessoa = PESSOA_TODOS, usuarioId = null,
+} = {}) {
+  return (itens || []).filter((i) => {
+    const p = projetosPorId.get(i.projeto_id)
+    if (!p || !projetoNasListas(p)) return false
+    if (projetoId && i.projeto_id !== projetoId) return false
+    if (!incluirEtapas && i.nivel === 1) return false
+    if (i.status === 'concluido') { if (!mostrarConcluidos) return false }
+    else if (status !== 'abertos' && i.status !== status) return false
+    if (pessoa === PESSOA_MEUS) return !!usuarioId && i.responsavel_id === usuarioId
+    if (pessoa === PESSOA_SEM) return !i.responsavel_id
+    if (pessoa && pessoa !== PESSOA_TODOS) return i.responsavel_id === pessoa
+    return true
+  })
+}
+
+// Controle: grupos por responsável, em ordem de nome; "Sem responsável" é um
+// grupo próprio, no fim. Quem saiu da equipe vira "Pessoa removida da equipe".
+// [{ chave, pessoaId, nome, itens }]
+export function agruparPorResponsavel(lista, pessoas, hoje = hojeSP()) {
+  const nomes = new Map((pessoas || []).map(p => [p.id, p.nome || p.email || '']))
+  const grupos = new Map()
+  for (const i of lista || []) {
+    const chave = i.responsavel_id || PESSOA_SEM
+    if (!grupos.has(chave)) grupos.set(chave, [])
+    grupos.get(chave).push(i)
+  }
+  const res = [...grupos.entries()].map(([chave, itens]) => ({
+    chave,
+    pessoaId: chave === PESSOA_SEM ? null : chave,
+    nome: chave === PESSOA_SEM ? 'Sem responsável' : (nomes.get(chave) || 'Pessoa removida da equipe'),
+    itens: ordenarPorUrgencia(itens, hoje),
+  }))
+  return res.sort((a, b) => {
+    if ((a.chave === PESSOA_SEM) !== (b.chave === PESSOA_SEM)) return a.chave === PESSOA_SEM ? 1 : -1
+    return a.nome.localeCompare(b.nome, 'pt-BR')
+  })
+}
+
+// Alinhamento: cada item em UMA janela, a mais próxima.
+//   atrasados: prazo antes de hoje
+//   ate15: de hoje até hoje + 15 (inclui o dia 15)
+//   ate30: dia 16 a 30 · ate60: dia 31 a 60 · além de 60: fora (null)
+//   semPrazo: sem data
+//   alerta: grupo com ícone vermelho; semData: grupo dos sem data (recolhido,
+//   e não conta para o estado "nada vence")
+export const JANELAS = [
+  { chave: 'atrasados', rotulo: 'Atrasados', alerta: true },
+  { chave: 'ate15', rotulo: 'Vence em até 15 dias' },
+  { chave: 'ate30', rotulo: 'Em até 30 dias' },
+  { chave: 'ate60', rotulo: 'Em até 60 dias' },
+  { chave: 'semPrazo', rotulo: 'Sem prazo', recolhido: true, semData: true },
+]
+export function janelaVencimento(item, hoje = hojeSP()) {
+  if (!item?.prazo) return 'semPrazo'
+  if (itemAtrasado(item, hoje)) return 'atrasados' // mesma regra do "Atrasado"
+  const d = diasAte(item.prazo, hoje)
+  if (d < 0) return null // concluído com prazo passado: não é atraso
+  if (d <= 15) return 'ate15'
+  if (d <= 30) return 'ate30'
+  if (d <= 60) return 'ate60'
+  return null
+}
+// Aba "Por data de início": mesma ideia, pela data_inicio.
+//   inicioAtrasado: início antes de hoje e item AINDA NÃO INICIADO, isto é,
+//     status 'a_fazer' (no modelo a_fazer → fazendo → concluido, "fazendo"
+//     já começou). Item 'fazendo' com início passado não entra em grupo nenhum.
+//   ate15: de hoje até hoje + 15 · ate30: 16 a 30 · ate60: 31 a 60
+//   depois60: mais de 60 dias · semInicio: sem data de início
+export const JANELAS_INICIO = [
+  { chave: 'inicioAtrasado', rotulo: 'Início atrasado', alerta: true },
+  { chave: 'ate15', rotulo: 'Até 15 dias' },
+  { chave: 'ate30', rotulo: 'Até 30 dias' },
+  { chave: 'ate60', rotulo: 'Até 60 dias' },
+  { chave: 'depois60', rotulo: 'Depois de 60 dias' },
+  { chave: 'semInicio', rotulo: 'Sem data de início', recolhido: true, semData: true },
+]
+export function janelaInicio(item, hoje = hojeSP()) {
+  if (!item?.data_inicio) return 'semInicio'
+  const d = diasAte(item.data_inicio, hoje)
+  if (d < 0) return item.status === 'a_fazer' ? 'inicioAtrasado' : null
+  if (d <= 15) return 'ate15'
+  if (d <= 30) return 'ate30'
+  if (d <= 60) return 'ate60'
+  return 'depois60'
+}
+// Ordem dentro do grupo: data de início mais próxima (ou mais antiga, no
+// atrasado) primeiro; empate pelo nome.
+export function ordenarPorInicio(lista) {
+  return [...(lista || [])].sort((a, b) => {
+    if (!!a.data_inicio !== !!b.data_inicio) return a.data_inicio ? -1 : 1
+    if (a.data_inicio && b.data_inicio && a.data_inicio !== b.data_inicio) return a.data_inicio < b.data_inicio ? -1 : 1
+    return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR')
+  })
+}
+
+// As duas abas por data diferem só no campo: janelas, regra de janela e ordem.
+export const MODOS_DATA = {
+  prazo: { campo: 'prazo', janelas: JANELAS, janela: janelaVencimento, ordenar: ordenarPorUrgencia },
+  inicio: { campo: 'data_inicio', janelas: JANELAS_INICIO, janela: janelaInicio, ordenar: (l) => ordenarPorInicio(l) },
+}
+
+// Só itens NÃO concluídos; cada item em UMA janela; grupos vazios não aparecem.
+export function agruparPorData(lista, hoje = hojeSP(), modo = 'prazo') {
+  const m = MODOS_DATA[modo] || MODOS_DATA.prazo
+  const porJanela = new Map(m.janelas.map(j => [j.chave, []]))
+  for (const i of lista || []) {
+    if (i.status === 'concluido') continue
+    const j = m.janela(i, hoje)
+    if (j) porJanela.get(j).push(i)
+  }
+  return m.janelas
+    .map(j => ({ ...j, itens: m.ordenar(porJanela.get(j.chave), hoje) }))
+    .filter(g => g.itens.length > 0)
+}
+export const agruparPorVencimento = (lista, hoje = hojeSP()) => agruparPorData(lista, hoje, 'prazo')
+export const agruparPorInicio = (lista, hoje = hojeSP()) => agruparPorData(lista, hoje, 'inicio')
+
+// "Projeto › Etapa" (e › Tarefa, numa subtarefa): o caminho acima do item.
+export function contextoDoItem(item, itensPorId, projeto) {
+  const partes = []
+  let atual = item?.parent_id ? itensPorId.get(item.parent_id) : null
+  const vistos = new Set()
+  while (atual && !vistos.has(atual.id) && partes.length < 4) {
+    vistos.add(atual.id)
+    partes.unshift(atual.nome)
+    atual = atual.parent_id ? itensPorId.get(atual.parent_id) : null
+  }
+  return [projeto?.nome || 'Projeto', ...partes].join(' › ')
+}
+
+// "Ver mais": corta os grupos para mostrar no máximo `limite` linhas no
+// total, na ordem dos grupos. Devolve os grupos cortados e quantas sobraram.
+// Grupo recolhido entra com itens: [] e total = a contagem real.
+export function limitarGrupos(grupos, limite) {
+  let resta = limite
+  let ocultos = 0
+  const res = grupos.map((g) => {
+    const mostra = g.itens.slice(0, Math.max(0, resta))
+    ocultos += g.itens.length - mostra.length
+    resta -= mostra.length
+    return { ...g, total: g.total ?? g.itens.length, itens: mostra }
+  })
+  return { grupos: res, ocultos }
+}
+
+// ── Listas: montagem ao vivo, saída adiada e gravação otimista ──
+// As listas são remontadas a cada mudança dos itens (gravação, recarga,
+// exclusão): mudar o prazo leva o item para o grupo certo na hora. Só a
+// SAÍDA por mudança de status é adiada (criarSaidaAdiada): enquanto o item
+// está "saindo", ele é agrupado e ordenado pelo status ANTERIOR, então fica
+// no mesmo lugar, mas a linha mostra o estado novo (riscado, círculo marcado).
+
+// Mapa id → { statusAnterior } (o que criarSaidaAdiada publica)
+function comStatusAnterior(itens, saindo) {
+  if (!saindo || saindo.size === 0) return itens || []
+  return (itens || []).map(i => (saindo.has(i.id) ? { ...i, status: saindo.get(i.id).statusAnterior } : i))
+}
+function itensVivos(grupos, itens) {
+  const vivo = new Map((itens || []).map(i => [i.id, i]))
+  return grupos.map(g => ({ ...g, itens: g.itens.map(i => vivo.get(i.id)).filter(Boolean) }))
+}
+
+// Controle: filtros de filtrarItensLista; grupos por responsável
+export function montarControle(itens, projetosPorId, filtros, pessoas, hoje = hojeSP(), saindo) {
+  const lista = filtrarItensLista(comStatusAnterior(itens, saindo), projetosPorId, filtros)
+  return itensVivos(agruparPorResponsavel(lista, pessoas, hoje), itens)
+}
+// Alinhamento ("Por prazo final", modo 'prazo') e "Por data de início" (modo
+// 'inicio'): etapas entram (etapa com data também conta); concluídos não
+export function montarAlinhamento(itens, projetosPorId, { projetoId = '', pessoa = PESSOA_TODOS } = {}, hoje = hojeSP(), saindo, modo = 'prazo') {
+  const lista = filtrarItensLista(comStatusAnterior(itens, saindo), projetosPorId, { projetoId, pessoa, incluirEtapas: true })
+  return itensVivos(agruparPorData(lista, hoje, modo), itens)
+}
+
+// O item (já com os campos novos) aparece nesta lista?
+export function passaControle(item, projetosPorId, filtros) {
+  return filtrarItensLista([item], projetosPorId, filtros).length === 1
+}
+export function passaAlinhamento(item, projetosPorId, { projetoId = '', pessoa = PESSOA_TODOS } = {}, hoje = hojeSP(), modo = 'prazo') {
+  const m = MODOS_DATA[modo] || MODOS_DATA.prazo
+  return filtrarItensLista([item], projetosPorId, { projetoId, pessoa, incluirEtapas: true }).length === 1
+    && item.status !== 'concluido' && m.janela(item, hoje) !== null
+}
+
+// Grupo aberto? A escolha da pessoa (abertos: Map chave → bool) vale sobre o
+// padrão; o padrão é aberto, menos os grupos marcados recolhido ("Sem prazo").
+export function grupoAberto(grupo, abertos) {
+  return abertos?.has(grupo.chave) ? abertos.get(grupo.chave) : !grupo.recolhido
+}
+
+// Texto do aviso na linha que vai sair
+export function textoSaida(anterior, novo) {
+  if (novo === 'concluido') return 'Concluído'
+  if (anterior === 'concluido') return 'Reaberto'
+  return novo === 'fazendo' ? 'Movido para Fazendo' : 'Movido para A fazer'
+}
+
+// Saída adiada: o item fica `espera` ms com o aviso ("aviso"), depois
+// `fade` ms sumindo ("sumindo") e então sai. Cada item tem o seu tempo.
+// agendar/cancelar são injetáveis (testes com relógio falso).
+// aoMudar(Map id → { statusAnterior, texto, fase }) a cada mudança.
+export const SAIDA_ESPERA_MS = 3000
+export const SAIDA_FADE_MS = 250
+export function criarSaidaAdiada({
+  espera = SAIDA_ESPERA_MS, fade = SAIDA_FADE_MS, agendar = setTimeout, cancelar = clearTimeout, aoMudar = () => {},
+} = {}) {
+  const itens = new Map()
+  const publicar = () => aoMudar(new Map([...itens].map(([id, s]) => [id, { statusAnterior: s.statusAnterior, texto: s.texto, fase: s.fase }])))
+  function remover(id) {
+    const s = itens.get(id)
+    if (!s) return null
+    cancelar(s.timer)
+    itens.delete(id)
+    publicar()
+    return s
+  }
+  function iniciar(id, { statusAnterior, texto }) {
+    const atual = itens.get(id)
+    if (atual) cancelar(atual.timer)
+    // já estava saindo: o "anterior" continua sendo o de antes da 1ª mudança
+    const s = { statusAnterior: atual ? atual.statusAnterior : statusAnterior, texto, fase: 'aviso', timer: null }
+    s.timer = agendar(() => {
+      if (itens.get(id) !== s) return
+      s.fase = 'sumindo'
+      s.timer = agendar(() => { if (itens.get(id) === s) { itens.delete(id); publicar() } }, fade)
+      publicar()
+    }, espera)
+    itens.set(id, s)
+    publicar()
+  }
+  return {
+    iniciar,
+    remover,
+    // devolve o status anterior (undefined se o item não estava saindo)
+    desfazer: (id) => remover(id)?.statusAnterior,
+    statusAnterior: (id) => itens.get(id)?.statusAnterior,
+    tem: (id) => itens.has(id),
+    // sair da tela ou mudar filtro: nada fica preso esperando timer
+    limpar(silencioso = false) {
+      for (const s of itens.values()) cancelar(s.timer)
+      itens.clear()
+      if (!silencioso) publicar()
+    },
+  }
+}
+
+// Gravação de um campo da lista, com a saída adiada:
+//   passa(itemDepois) → o item com os campos novos continua nesta lista?
+//   atualizar(id, campos) → Promise<bool> (otimista; reverte sozinho se falhar)
+//   anunciar(texto) → leitor de tela
+// Mudança de status que tira o item da lista → fica `espera` ms com
+// "Concluído · Desfazer"; se a gravação falhar, a saída é cancelada.
+export async function atualizarComSaida({ saida, passa, atualizar, anunciar = () => {} }, item, campos) {
+  const mudaStatus = 'status' in campos && campos.status !== item.status
+  if (mudaStatus) {
+    const original = saida.statusAnterior(item.id) ?? item.status
+    if (passa({ ...item, ...campos })) saida.remover(item.id)
+    else {
+      const texto = textoSaida(original, campos.status)
+      saida.iniciar(item.id, { statusAnterior: original, texto })
+      anunciar(`“${item.nome}”: ${texto.toLowerCase()}. Para desfazer, use o botão Desfazer na linha.`)
+    }
+  }
+  const ok = await atualizar(item.id, campos)
+  if (!ok && mudaStatus) saida.remover(item.id)
+  return ok
+}
+// "Desfazer": cancela a saída e volta o status de antes
+export async function desfazerSaida({ saida, atualizar, anunciar = () => {} }, item) {
+  const anterior = saida.desfazer(item.id)
+  if (anterior === undefined) return false
+  anunciar(`“${item.nome}” voltou para a lista.`)
+  return atualizar(item.id, { status: anterior })
+}
+
+// Gravação otimista de um item (usada por useGravacoesItens):
+//   ler() → lista atual · escrever(fn) → atualiza a lista
+//   salvar(id, campos) → Promise<{ data, error }> · avisar(error)
+// A tela muda na hora; se o servidor recusar, só os campos enviados voltam.
+export async function gravarItemOtimista({ ler, escrever, salvar, avisar = () => {} }, itemId, campos) {
+  const antes = (ler() || []).find(i => i.id === itemId)
+  if (!antes) return false
+  const desfeito = Object.fromEntries(Object.keys(campos).map(k => [k, antes[k]]))
+  escrever(lista => lista.map(i => (i.id === itemId ? { ...i, ...campos } : i)))
+  let res
+  try { res = await salvar(itemId, campos) } catch (e) { res = { error: e } }
+  const { data, error } = res || {}
+  if (error || !data) {
+    escrever(lista => lista.map(i => (i.id === itemId ? { ...i, ...desfeito } : i)))
+    avisar(error)
+    return false
+  }
+  escrever(lista => lista.map(i => (i.id === itemId ? data : i)))
+  return true
+}
+
+// ── Lista de projetos em linhas (/projetos) ──
+// Nada de R$ aqui, para nenhum papel: a lista lê só projetos (sem financeiro)
+// e projeto_itens (status, prazo e horas). Valor e margem ficam dentro do
+// projeto, só para o master.
+
+// Filtro "Situação": padrão Ativos. "Todos" = tudo menos arquivado; o master
+// (verArquivados) tem também "Arquivados" (regra da 063: só ele os recebe).
+export const SITUACAO_PADRAO_LISTA = 'ativo'
+export function opcoesSituacaoLista(verArquivados = false) {
+  return [
+    { value: 'ativo', label: 'Ativos' },
+    { value: 'pausado', label: 'Pausados' },
+    { value: 'concluido', label: 'Concluídos' },
+    { value: 'abertos', label: 'Todos' },
+    ...(verArquivados ? [{ value: 'arquivado', label: 'Arquivados' }] : []),
+  ]
+}
+
+// colunas lidas de projeto_itens para a lista (sem nenhum valor em R$)
+export const SELECT_ITENS_LISTA_PROJETOS = 'id, projeto_id, parent_id, nivel, status, prazo, horas_estimadas, horas_realizadas'
+
+// Uma linha por projeto, só com o que a lista mostra (lista fechada de campos).
+export function linhasListaProjetos(projetos, itens, hoje = hojeSP()) {
+  const porProjeto = new Map()
+  for (const it of itens || []) {
+    if (!porProjeto.has(it.projeto_id)) porProjeto.set(it.projeto_id, [])
+    porProjeto.get(it.projeto_id).push(it)
+  }
+  return (projetos || []).map((p) => {
+    const lista = porProjeto.get(p.id) || []
+    const r = resumoItens(lista, hoje)
+    const h = horasDoProjeto(lista)
+    return {
+      id: p.id,
+      nome: p.nome,
+      cliente: rotuloCliente(p),
+      situacao: p.situacao,
+      total: r.total,
+      concluidos: r.concluidos,
+      pct: r.pct,
+      atrasados: r.atrasados,
+      realizadas: h.realizadas,
+      estimadas: h.estimadas,
+      prazo: p.prazo_final || null,
+      prazoVencido: !!p.prazo_final && p.prazo_final < hoje && !['concluido', 'arquivado'].includes(p.situacao),
+    }
+  })
+}
+
+// "40 h de 80 h"; sem estimativa: "12 h"; nada lançado: "—"
+export function textoHorasLista({ realizadas = 0, estimadas = 0 } = {}) {
+  if (!estimadas && !realizadas) return '—'
+  if (!estimadas) return `${fmtHoras(realizadas)} h`
+  return `${fmtHoras(realizadas)} h de ${fmtHoras(estimadas)} h`
 }

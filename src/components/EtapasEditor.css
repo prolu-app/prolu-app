@@ -31,7 +31,9 @@
 .ee-etapa-nome { font-weight: 600; font-size: 14.5px; color: var(--ink); flex: 1; }
 .ee-etapa-nome-editable { cursor: text; border-radius: 6px; padding: 2px 4px; margin: -2px -4px; transition: background 0.15s; }
 .ee-etapa-nome-editable:hover { background: var(--cream); }
-.ee-soma { font-size: 13px; color: var(--ink-60); font-weight: 600; white-space: nowrap; }
+/* Total de horas da etapa: leitura (sem borda/fundo), não parece campo */
+.ee-soma { font-size: 14px; color: var(--ink); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; min-width: var(--ee-col-horas); text-align: right; }
+.ee-soma-rotulo { font-size: 12px; font-weight: 500; color: var(--ink-60); margin-right: 2px; }
 
 .ee-tarefas { display: flex; flex-direction: column; gap: 8px; padding: 2px 4px 10px 30px; }
 
@@ -46,18 +48,11 @@
 .ee-tarefa-horas { font-size: 12.5px; color: var(--ink-60); white-space: nowrap; display: flex; align-items: center; }
 .ee-tarefa-sub-total { color: var(--ink-40); margin-left: 2px; }
 
-.ee-horas-input {
-  width: 46px; border: none; border-radius: 6px; background: var(--white);
-  padding: 4px 6px; font-size: 12.5px; text-align: right; outline: none;
-  font-family: inherit; color: var(--ink);
-}
-.ee-horas-input:focus { box-shadow: 0 0 0 2px var(--green); }
 
 .ee-subtarefas { display: flex; flex-direction: column; gap: 4px; padding: 0 2px 8px 22px; }
 .ee-subtarefa { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-60); transition: opacity 0.15s; }
 .ee-sub-branch { color: var(--ink-30); flex-shrink: 0; }
 .ee-subtarefa-nome { flex: 1; color: var(--ink-80); }
-.ee-h-suffix { color: var(--ink-40); margin-right: 4px; }
 
 .ee-add-tarefa-btn {
   display: inline-flex; align-items: center; gap: 6px;
@@ -175,4 +170,86 @@
   border-color: var(--ink-40);
   color: var(--ink);
   background: rgba(18, 18, 16, 0.03);
+}
+
+/* ══ Campos editáveis (dias da etapa, horas de tarefa e subtarefa) ══
+   Cara de campo, com os tokens do app: borda 1px cinza médio, fundo
+   branco, cantos --r-sm, anel verde no foco. A unidade fica dentro do
+   campo, no mesmo tamanho e cor do número. */
+.ee-wrap { --ee-col-prazo: 488px; --ee-col-horas: 96px; }
+.ee-campo {
+  display: inline-flex; align-items: center; gap: 4px; box-sizing: border-box;
+  min-height: 34px; padding: 0 10px; cursor: text;
+  border: 1px solid var(--ink-30); border-radius: var(--r-sm); background: var(--white);
+  font-size: 13.5px; color: var(--ink);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.ee-campo:hover { border-color: var(--ink-60); }
+.ee-campo:focus-within { border-color: var(--ink-60); box-shadow: 0 0 0 2px var(--green); }
+.ee-campo .ee-campo-input {
+  width: 3.2em; padding: 0; border: none; background: transparent; outline: none; box-shadow: none;
+  font-family: inherit; font-size: 13.5px; color: var(--ink); text-align: right; cursor: text;
+  font-variant-numeric: tabular-nums; -moz-appearance: textfield;
+}
+.ee-campo .ee-campo-input::-webkit-outer-spin-button,
+.ee-campo .ee-campo-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ee-campo .ee-campo-input::placeholder { color: var(--ink-40); }
+.ee-campo .ee-campo-unidade { font-size: 13.5px; color: var(--ink); }
+.ee-campo.ee-campo-horas .ee-campo-input { width: 2.8em; }
+/* vazio: tracejado na cor de atenção (a etapa fica sem datas no projeto) */
+.ee-campo.ee-campo-vazio { border-style: dashed; border-color: var(--orange); }
+.ee-campo.ee-campo-vazio:hover, .ee-campo.ee-campo-vazio:focus-within { border-color: var(--orange-ink); }
+.ee-campo.ee-campo-erro { border-color: var(--red); }
+/* só leitura (horas no modo leitura) */
+.ee-campo:has(.ee-campo-input:disabled) { background: transparent; border-color: var(--ink-divider); cursor: default; }
+.ee-tarefa-horas { gap: 6px; }
+
+/* ══ Prazo da etapa: "Prazo [ 20 dias ] · [úteis ▾] · [desde o início ▾]" ══ */
+.ee-prazo { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 0 0 var(--ee-col-prazo); width: var(--ee-col-prazo); }
+.ee-prazo-rotulo { font-size: 12px; font-weight: 600; color: var(--ink-60); white-space: nowrap; }
+.ee-prazo-controles { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.ee-prazo-sep { color: var(--ink-40); }
+/* os dois seletores: o Select do app, com a mesma borda dos campos */
+.ee-prazo .sel-gatilho.ee-prazo-sel {
+  min-height: 34px; padding: 4px 10px 4px 12px; gap: 6px;
+  border: 1px solid var(--ink-30); border-radius: var(--r-sm); font-size: 13.5px;
+}
+.ee-prazo .sel-gatilho.ee-prazo-sel:hover { border-color: var(--ink-60); }
+.ee-prazo .sel-gatilho.ee-prazo-sel .sel-seta { stroke: var(--ink-60); }
+.ee-prazo .sel-gatilho.ee-prazo-ref { max-width: 230px; }
+.ee-prazo .sel-gatilho.ee-prazo-ref-invalida { border-color: var(--orange-ink); }
+/* ainda sem dias: seletores visíveis, apagados (dá para escolher antes) */
+.ee-prazo.ee-prazo-vazio .sel-gatilho.ee-prazo-sel { color: var(--ink-40); border-color: var(--ink-divider); }
+.ee-prazo.ee-prazo-vazio .sel-gatilho.ee-prazo-sel .sel-seta { stroke: var(--ink-30); }
+.ee-prazo-aviso { flex-basis: 100%; font-size: 12px; color: var(--ink-80); padding-left: 8px; border-left: 2px solid var(--orange-ink); }
+.ee-prazo-leitura { font-size: 13px; color: var(--ink-80); }
+.ee-prazo-sem { color: var(--ink-40); }
+.ee-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ══ Cabeçalho das colunas (uma vez, no topo) ══ */
+.ee-cabecalho {
+  display: flex; align-items: center; gap: 12px; padding: 0 14px;
+  font-family: 'Montserrat', sans-serif; font-size: 10.5px; font-weight: 600;
+  letter-spacing: 1px; text-transform: uppercase; color: var(--ink-40);
+}
+.ee-cabecalho .ee-cab-nome { flex: 1; padding-left: 46px; }
+.ee-cabecalho .ee-cab-prazo { flex: 0 0 var(--ee-col-prazo); }
+.ee-cabecalho .ee-cab-horas { flex: 0 0 auto; min-width: var(--ee-col-horas); text-align: right; margin-right: 35px; }
+.ee-etapas.ee-com-prazo .ee-etapa-head { gap: 12px; }
+
+/* telas médias: o bloco de prazo desce para a linha de baixo */
+@media (max-width: 1180px) {
+  .ee-etapas.ee-com-prazo .ee-etapa-head { flex-wrap: wrap; row-gap: 8px; }
+  .ee-etapas.ee-com-prazo .ee-etapa-head .ee-prazo { order: 10; flex: 1 1 100%; width: auto; padding-left: 46px; }
+  .ee-cabecalho.ee-com-prazo .ee-cab-prazo { display: none; }
+}
+
+/* mobile: prazo em segunda linha, rótulo acima, alvos de 40px */
+@media (max-width: 860px) {
+  .ee-cabecalho { display: none; }
+  .ee-etapas.ee-com-prazo .ee-etapa-head .ee-prazo { flex-direction: column; align-items: flex-start; gap: 6px; padding-left: 24px; }
+  .ee-campo { min-height: 40px; }
+  .ee-prazo .sel-gatilho.ee-prazo-sel { min-height: 40px; }
+  .ee-prazo .sel-gatilho.ee-prazo-ref { max-width: 100%; }
+  .ee-soma { min-width: 0; }
 }

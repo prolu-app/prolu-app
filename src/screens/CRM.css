@@ -606,3 +606,6 @@ body.crm-col-resizing { cursor: col-resize; user-select: none; }
     z-index: 0; /* abaixo do cabeçalho fixo */
   }
 }
+
+/* card mobile: valor de fechamento ao lado da proposta (migration_069) */
+.crm-card .crm-card-value .crm-card-fech { color: var(--ink-60); font-weight: 500; }

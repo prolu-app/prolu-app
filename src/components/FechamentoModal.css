@@ -1,0 +1,20 @@
+/* Popup "Fechar negócio" (FechamentoModal.jsx) e campo de data com ícone */
+.fm-modal { max-width: 460px; }
+.fm-nome { margin: -12px 0 16px; font-size: 14px; color: var(--ink-60); overflow-wrap: anywhere; }
+.fm-obrig { color: var(--red); }
+.fm-valor-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fm-moeda-campo { position: relative; flex: 1 1 160px; min-width: 0; }
+.fm-moeda { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--ink); pointer-events: none; }
+.fm-modal .modal-input.fm-valor { padding-left: 40px; font-variant-numeric: tabular-nums; min-height: 44px; }
+.fm-modal .modal-input.fm-valor[aria-invalid='true'] { box-shadow: 0 0 0 2px var(--red); }
+.fm-modal .btn-cancel.fm-usar { min-height: 44px; white-space: nowrap; }
+.fm-dica { margin: 6px 0 0; font-size: 12.5px; color: var(--ink-60); }
+.fm-erro { margin: 6px 0 0; font-size: 12.5px; color: var(--red); }
+.fm-texto { margin: -6px 0 16px; font-size: 14px; line-height: 1.5; color: var(--ink-80); }
+.fm-pulados { margin: 0 0 16px; padding: 10px 12px; border-radius: 8px; background: var(--orange-soft); font-size: 13px; line-height: 1.45; color: var(--ink-80); }
+.fm-pulados p { margin: 0 0 4px; }
+.fm-pulados ul { margin: 4px 0 6px; padding-left: 18px; }
+
+.cd-campo { position: relative; display: block; }
+.cd-campo .cd-icone { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; stroke: var(--ink-60); stroke-width: 1.8; fill: none; pointer-events: none; z-index: 1; }
+.cd-campo .dp-trigger.dp-field.cd-gatilho { padding-left: 36px; min-height: 44px; }

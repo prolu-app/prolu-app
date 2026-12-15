@@ -12,12 +12,13 @@ import ItensTabela from '../components/projetos/ItensTabela.jsx'
 import useItensProjeto from '../components/projetos/useItensProjeto.js'
 import {
   SITUACOES, permissoesProjeto, resumoItens, montarArvore, horasPorItem, fmtHoras,
-  rotuloCliente, fmtData, hojeSP, parseValorBR, fmtValorBR, valorDoCrm, valorDivergeDoCrm,
+  rotuloCliente, fmtData, hojeSP, parseValorBR, fmtValorBR, valorDivergeDoCrm,
   podeVerFinanceiro, montarResumoProjeto,
 } from '../utils/projetos.js'
 import {
   SELECT_PROJETO, msgErro, PillSituacao, CamposProjeto, CampoData, formDoProjeto, linhaDoForm, useClientes,
 } from './Projetos.jsx'
+import { valorEfetivoFechamento } from '../utils/fechamento.js'
 import '../components/estilosCompartilhados.css'
 import './Projetos.css'
 
@@ -73,8 +74,9 @@ export default function ProjetoDetalhe() {
   const outroEscritorio = !!impersonatedEmpresaId
   const verFin = podeVerFinanceiro({ papel: user?.role, outroEscritorio })
 
-  // Projeto vindo do CRM: o master compara o valor fechado com o valor atual
-  // do negócio (gestor e comum não leem o CRM)
+  // Projeto vindo do CRM: o master compara o valor fechado com o valor de
+  // fechamento atual do negócio; vazio → o da proposta (migration_069).
+  // Gestor e comum não leem o CRM.
   const crmLinhaId = verFin ? projeto?.crm_linha_id : null
   useEffect(() => {
     setValorCrm(undefined)
@@ -82,10 +84,13 @@ export default function ProjetoDetalhe() {
     let vivo = true
     Promise.all([
       supabase.from('crm_linhas').select('valores').eq('id', crmLinhaId).maybeSingle(),
-      supabase.from('crm_colunas').select('id').eq('empresa_id', activeEmpresaId).eq('opcoes->>slug', 'valor').maybeSingle(),
+      supabase.from('crm_colunas').select('id, opcoes').eq('empresa_id', activeEmpresaId).eq('opcoes->>slug', 'valor_fechamento'),
     ]).then(([l, c]) => {
       if (!vivo || !l.data || !c.data) return
-      setValorCrm(valorDoCrm(l.data.valores?.[c.data.id]))
+      // regra única dos fechamentos (071): só o "Valor de fechamento"; vazio = vazio,
+      // sem reserva na proposta (a mesma de fn_fechamentos e da criação do projeto)
+      const vfId = c.data[0]?.id
+      setValorCrm(valorEfetivoFechamento(vfId ? l.data.valores?.[vfId] : null))
     })
     return () => { vivo = false }
   }, [crmLinhaId, activeEmpresaId])

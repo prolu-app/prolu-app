@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { supabase, supabaseReady, fetchAllRows } from '../services/supabaseClient.js'
-import { listarFechamentos, fechamentosLocais, isoLocal } from '../services/fechamentos.js'
+import { listarFechamentos, fechamentosLocais, isoLocal, somarFechamentos } from '../services/fechamentos.js'
+import { ticketMedio, numeroOuNulo } from '../utils/fechamento.js'
 import { CRM_COLUMNS, CRM_ROWS } from '../data/seed.js'
 import { DatePicker } from '../components/DatePicker.jsx'
 import './Dashboard.css'
@@ -65,11 +66,13 @@ function buildColMap(cols) {
   return map
 }
 
+// registros: linhas por data de entrada (proposta: valorId = "Valor da proposta");
+// fechamentos: fonte única, com o valor de fechamento em __valorFechado (null = vazio)
 function groupByField(registros, fechamentos, fieldId, statusId, valorId, propostaId) {
   if (!fieldId || !statusId) return []
   const map = {}
   const ensure = key => {
-    if (!map[key]) map[key] = { name: key, total: 0, comProposta: 0, fechados: 0, somaFechado: 0, perdidosComProposta: 0, somaPerdido: 0 }
+    if (!map[key]) map[key] = { name: key, total: 0, comProposta: 0, fechados: 0, somaFechado: 0, fechadosComValor: 0, perdidosComProposta: 0, somaPerdido: 0 }
     return map[key]
   }
   registros.forEach(r => {
@@ -83,12 +86,16 @@ function groupByField(registros, fechamentos, fieldId, statusId, valorId, propos
     const key = r[fieldId] || '(não informado)'
     const g = ensure(key)
     g.fechados++
-    g.somaFechado += Number(r[valorId]) || 0
+    const v = numeroOuNulo(r.__valorFechado)
+    if (v !== null) {
+      g.somaFechado += v
+      if (v > 0) g.fechadosComValor++
+    }
   })
   return Object.values(map).map(g => ({
     ...g,
     taxa: g.comProposta > 0 ? Math.round((g.fechados / g.comProposta) * 100) : null,
-    ticketMedio: g.fechados > 0 ? Math.round(g.somaFechado / g.fechados) : null,
+    ticketMedio: (t => (t === null ? null : Math.round(t)))(ticketMedio(g.somaFechado, g.fechadosComValor)),
     ticketMedioPerdidos: g.perdidosComProposta > 0 ? Math.round(g.somaPerdido / g.perdidosComProposta) : null,
   })).sort((a, b) => b.total - a.total)
 }
@@ -198,17 +205,17 @@ export default function Dashboard() {
 
   // fechamentos_periodo: usado para fechamentos, valor fechado e ticket médio.
   // Junta as linhas canônicas com os demais campos da linha (origem, segmento, ICP…) para
-  // agrupar/filtrar; o valor é sobrescrito pelo valor canônico da função.
+  // agrupar/filtrar. O valor de fechamento da fonte única vai em __valorFechado (null =
+  // vazio); a coluna "Valor da proposta" da linha fica intacta e não entra nas somas.
   const fechamentosPeriodo = useMemo(() => {
-    const vid = colMap['valor']
     const icpId = colMap['icp']
     if (!range) return []
     const lista = (supabaseReady && activeEmpresaId)
       ? fechLista
-      : fechamentosLocais(allRows, { status: colMap['status'], dataFechamento: colMap['data_fechamento'], valor: vid }, isoLocal(range[0]), isoLocal(range[1]))
+      : fechamentosLocais(allRows, { status: colMap['status'], dataFechamento: colMap['data_fechamento'], valor: colMap['valor'], valorFechamento: colMap['valor_fechamento'] }, isoLocal(range[0]), isoLocal(range[1]))
     const porId = new Map(allRows.map(r => [r.id, r]))
     return lista
-      .map(f => ({ ...(porId.get(f.linhaId) || { id: f.linhaId }), ...(vid ? { [vid]: f.valor } : {}) }))
+      .map(f => ({ ...(porId.get(f.linhaId) || { id: f.linhaId }), __valorFechado: f.valor }))
       .filter(r => !icpFilter || r[icpId] === 'Sim')
   }, [fechLista, allRows, colMap, range, icpFilter, activeEmpresaId])
 
@@ -225,7 +232,10 @@ export default function Dashboard() {
     const perdidosComProposta = perdidos.filter(r => r[pid] === 'Sim')
 
     const fechados = fechamentosPeriodo
+    // valor fechado / ticket / "sem valor de fechamento": regra única (totaisFechamentos)
+    const totFech = somarFechamentos(fechados.map(r => ({ valor: r.__valorFechado })))
 
+    // somaValor/mediaValor: só "Valor da proposta" (propostas, perdidos); fechados usam totFech
     const somaValor = arr => arr.reduce((s, r) => s + (Number(r[vid]) || 0), 0)
     const mediaValor = arr => arr.length ? somaValor(arr) / arr.length : 0
 
@@ -249,9 +259,10 @@ export default function Dashboard() {
       nPerdidos: perdidos.length,
       nPerdidosComProposta: perdidosComProposta.length,
       valorPropostas: somaValor(comProposta),
-      valorFechado: somaValor(fechados),
+      valorFechado: totFech.valor,
+      nSemValorFechamento: totFech.qtdSemValor,
       valorPerdido: somaValor(perdidos),
-      ticketFechados: mediaValor(fechados),
+      ticketFechados: totFech.ticket,
       ticketPerdidos: mediaValor(perdidosComProposta),
       taxaConversao,
       tempoMedio,
@@ -281,7 +292,7 @@ export default function Dashboard() {
   const {
     total, nProposta, nFechados, nPerdidos, nPerdidosComProposta,
     valorPropostas, valorFechado, valorPerdido,
-    ticketFechados, ticketPerdidos,
+    ticketFechados, ticketPerdidos, nSemValorFechamento,
     taxaConversao, tempoMedio,
   } = m
 
@@ -291,7 +302,7 @@ export default function Dashboard() {
     { label: 'Fechados',  count: nFechados },
   ]
 
-  const hasTicketData = nFechados >= 1 && nPerdidosComProposta >= 1
+  const hasTicketData = ticketFechados !== null && nPerdidosComProposta >= 1 && ticketPerdidos > 0
   const customIncomplete = period === 'custom' && !range
 
   return (
@@ -370,7 +381,10 @@ export default function Dashboard() {
           <div className="kpi-box-label">Fechados</div>
           <div className="kpi-box-val">{nFechados > 0 ? fmtMoney(valorFechado) : '—'}</div>
           {nFechados > 0 && (
-            <div className="kpi-box-sub">{nFechados} {nFechados === 1 ? 'projeto' : 'projetos'}</div>
+            <div className="kpi-box-sub">
+              {nFechados} {nFechados === 1 ? 'projeto' : 'projetos'}
+              {nSemValorFechamento > 0 && <> · {nSemValorFechamento} sem valor de fechamento</>}
+            </div>
           )}
         </div>
         <div className="kpi-box">
@@ -420,8 +434,8 @@ export default function Dashboard() {
         <div className="ticket-compare">
           <div className="ticket-col">
             <div className="ticket-label">Fechados</div>
-            <div className={`ticket-val${nFechados > 0 ? ' green' : ''}`}>
-              {nFechados > 0 ? fmtMoney(ticketFechados) : '—'}
+            <div className={`ticket-val${ticketFechados !== null ? ' green' : ''}`}>
+              {ticketFechados !== null ? fmtMoney(ticketFechados) : '—'}
             </div>
           </div>
           <div className="ticket-col">

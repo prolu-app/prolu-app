@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import { supabase, supabaseReady, fetchAllRows } from '../../services/supabaseClient.js'
-import { resumoFechamentos, fechamentosLocais, isoLocal, FECHAMENTOS_VAZIO } from '../../services/fechamentos.js'
+import { resumoFechamentos, fechamentosLocais, somarFechamentos, isoLocal, FECHAMENTOS_VAZIO } from '../../services/fechamentos.js'
 import { CRM_COLUMNS, CRM_ROWS } from '../../data/seed.js'
 import { IconArrowRight } from '../../components/Icons.jsx'
 import './AdminInicio.css'
@@ -73,6 +73,7 @@ export default function AdminInicio() {
         dataFechamento: r[map['data_fechamento']],
         status: r[map['status']],
         valor: Number(r[map['valor']]) || 0,
+        valorFechamento: r[map['valor_fechamento']],
         proposta: r[map['proposta']],
       })))
       setLoading(false)
@@ -141,12 +142,12 @@ export default function AdminInicio() {
 
   const fechPorEmpresa = useMemo(() => {
     if (supabaseReady) return fechRemoto
-    const map = {}
-    for (const f of fechamentosLocais(rows, { status: 'status', dataFechamento: 'dataFechamento', valor: 'valor' }, isoLocal(range[0]), isoLocal(range[1]))) {
-      if (!map[f.empresaId]) map[f.empresaId] = { qtd: 0, valor: 0 }
-      map[f.empresaId].qtd++
-      map[f.empresaId].valor += f.valor
+    const porEmpresa = {}
+    for (const f of fechamentosLocais(rows, { status: 'status', dataFechamento: 'dataFechamento', valor: 'valor', valorFechamento: 'valorFechamento' }, isoLocal(range[0]), isoLocal(range[1]))) {
+      (porEmpresa[f.empresaId] ||= []).push(f)
     }
+    const map = {}
+    for (const [id, lista] of Object.entries(porEmpresa)) map[id] = somarFechamentos(lista)
     return map
   }, [fechRemoto, rows, range])
 

@@ -11,6 +11,8 @@ import { formatarTelefone, mascaraTelefone, telefoneParaSalvar } from '../utils/
 import { SelectDropdown } from '../components/SelectDropdown.jsx'
 import { DatePicker } from '../components/DatePicker.jsx'
 import CRMDrawer from './CRMDrawer.jsx'
+import FechamentoModal, { FechamentoMassaModal } from '../components/FechamentoModal.jsx'
+import { efeitoTrocaStatus, pedeFechamento, camposDoFechamento, separarFechamentoEmMassa, lerValorDigitado, numeroOuNulo, temValor, ticketMedio } from '../utils/fechamento.js'
 import '../components/estilosCompartilhados.css'
 import './CRM.css'
 
@@ -55,17 +57,19 @@ const FIXED_COLS_DEF = [
     { value: 'Sim', color: 'green' }, { value: 'Não', color: 'red' },
   ]},
   { nome: 'Valor da proposta', tipo: 'money',  slug: 'valor',           ordem: 8 },
-  { nome: 'Recebeu proposta?', tipo: 'select', slug: 'proposta',        ordem: 9, editableOptions: false, items: [
+  // migration_069: valor de fechamento separado do da proposta (vazio ≠ 0)
+  { nome: 'Valor de fechamento', tipo: 'money', slug: 'valor_fechamento', ordem: 9 },
+  { nome: 'Recebeu proposta?', tipo: 'select', slug: 'proposta',        ordem: 10, editableOptions: false, items: [
     { value: 'Sim', color: 'green' }, { value: 'Não', color: 'red' }, { value: 'Pendente', color: 'orange' },
   ]},
-  { nome: 'Status',            tipo: 'select', slug: 'status',          ordem: 10, editableOptions: false, items: [
+  { nome: 'Status',            tipo: 'select', slug: 'status',          ordem: 11, editableOptions: false, items: [
     { value: 'Pedido de orçamento', color: 'blue'   },
     { value: 'Aguardando',          color: 'orange' },
     { value: 'Proposta enviada',    color: 'violet' },
     { value: 'Fechado',             color: 'green'  },
     { value: 'Perdido',             color: 'gray'   },
   ]},
-  { nome: 'Data de fechamento', tipo: 'date',  slug: 'data_fechamento', ordem: 11 },
+  { nome: 'Data de fechamento', tipo: 'date',  slug: 'data_fechamento', ordem: 12 },
 ]
 
 // Largura de cada coluna da tabela (desktop), em px, quando o usuário não
@@ -78,7 +82,7 @@ const LARGURA_COLUNA = {
   default: {
     slug: {
       data_entrada: 175, cliente: 220, telefone: 165, cidade: 150, segmento: 160, tipo_projeto: 210,
-      origem: 160, icp: 110, valor: 170, proposta: 185, status: 185, data_fechamento: 195,
+      origem: 160, icp: 110, valor: 170, valor_fechamento: 185, proposta: 185, status: 185, data_fechamento: 195,
     },
     tipo: { text: 180, client: 220, phone: 165, date: 160, money: 160, number: 130, select: 170, tags: 210, checkbox: 110 },
     outra: 170,
@@ -86,7 +90,7 @@ const LARGURA_COLUNA = {
   compact: {
     slug: {
       data_entrada: 72, cliente: 110, telefone: 108, cidade: 90, segmento: 100, tipo_projeto: 110,
-      origem: 90, icp: 72, valor: 88, proposta: 68, status: 90, data_fechamento: 72,
+      origem: 90, icp: 72, valor: 88, valor_fechamento: 88, proposta: 68, status: 90, data_fechamento: 72,
     },
     tipo: { text: 110, client: 110, phone: 108, date: 72, money: 88, number: 72, select: 100, tags: 120, checkbox: 60 },
     outra: 100,
@@ -173,7 +177,7 @@ function pillClass(col, value) {
 
 function renderCellValue(row, col) {
   const v = row[col.id]
-  if (col.type === 'money') return v ? fmtMoney(v) : <span className="cell-empty">—</span>
+  if (col.type === 'money') return temValor(v) ? fmtMoney(v) : <span className="cell-empty">—</span>
   if (col.type === 'date')  return v ? fmtDate(v)  : <span className="cell-empty">—</span>
   if (col.type === 'phone') return v ? formatarTelefone(v) : <span className="cell-empty">—</span>
   if (col.type === 'tags') {
@@ -265,9 +269,9 @@ function InlineCell({ row, col, isEditing, onActivate, onCommit, onSaveImmediate
 
   function commit(v) {
     let parsed = v
-    if (col.type === 'money' || col.type === 'number') {
-      parsed = (v === '' || v == null) ? null : Number(String(v).replace(/[^\d]/g, '')) || null
-    }
+    // dinheiro: vazio = null, 0 = 0 (o valor de fechamento diferencia os dois)
+    if (col.type === 'money') parsed = lerValorDigitado(v)
+    else if (col.type === 'number') parsed = numeroOuNulo(v)
     onCommit(parsed)
   }
 
@@ -505,6 +509,9 @@ export default function CRM() {
   const [deleteConfirm, setDeleteConfirm] = useState(null) // { type:'row'|'col'|'bulk', id, nome, count }
   // ── ações em massa ──
   const [selecionados, setSelecionados] = useState(() => new Set())
+  // popup ao passar para Fechado: { row, aplicar(campos) } · massa: { col, value, aplicar, pulados }
+  const [pedidoFechamento, setPedidoFechamento] = useState(null)
+  const [confirmaFechMassa, setConfirmaFechMassa] = useState(null)
   const [bulkMenu, setBulkMenu] = useState(null) // 'status' | 'proposta' | 'classificar' | null
   const [bulkSalvando, setBulkSalvando] = useState(false)
   const [addOptInput, setAddOptInput] = useState('')
@@ -528,6 +535,7 @@ export default function CRM() {
   const dataEntradaCol = useMemo(() => columns.find(c => c.slug === 'data_entrada'), [columns])
   const dataFechCol    = useMemo(() => columns.find(c => c.slug === 'data_fechamento'), [columns])
   const valorCol       = useMemo(() => columns.find(c => c.slug === 'valor'), [columns])
+  const valorFechCol   = useMemo(() => columns.find(c => c.slug === 'valor_fechamento'), [columns])
   const statusCol      = useMemo(() => columns.find(c => c.slug === 'status'), [columns])
   const origemCol      = useMemo(() => columns.find(c => c.slug === 'origem'), [columns])
   const isDraft = drawerRowId === '__new__'
@@ -669,21 +677,34 @@ export default function CRM() {
     setLoading(false)
   }
 
-  // Efeito da troca de status na data de fechamento (a fonte única de fechamentos depende dela):
-  // → "Fechado": preenche com hoje (se vazia); "Fechado" → outro status: limpa.
+  // Efeito da troca de status nos campos de fechamento (a fonte única de fechamentos depende deles):
+  // → "Fechado" sem popup: data de hoje (se vazia); "Fechado" → outro status: limpa data e
+  // valor de fechamento (o gatilho da migration_069 faz o mesmo no banco).
+  const idsFechamento = { status: statusCol?.id, dataFechamento: dataFechCol?.id, valorFechamento: valorFechCol?.id }
   function efeitoStatusNaDataFech(row, col, value) {
-    if (col.slug !== 'status' || !dataFechCol || !row) return {}
-    if (value === 'Fechado' && !row[dataFechCol.id]) return { [dataFechCol.id]: todayISO() }
-    if (value !== 'Fechado' && row[col.id] === 'Fechado') return { [dataFechCol.id]: null }
-    return {}
+    if (col.slug !== 'status' || !row) return {}
+    return efeitoTrocaStatus(row, idsFechamento, value, todayISO())
+  }
+  // Entrar em "Fechado" (tabela, gaveta, mobile) abre o popup do valor de fechamento;
+  // nada é gravado até confirmar (Cancelar mantém o status anterior)
+  function precisaPopupFechamento(row, col, value) {
+    return col.slug === 'status' && !!valorFechCol && !!row && pedeFechamento(row[col.id], value)
   }
 
   async function updateCell(rowId, col, value) {
-    const extra = efeitoStatusNaDataFech(rows.find(r => r.id === rowId), col, value)
-    setRows(prev => prev.map(r => r.id === rowId ? { ...r, [col.id]: value, ...extra } : r))
+    const atual = rows.find(r => r.id === rowId)
+    if (precisaPopupFechamento(atual, col, value)) {
+      setPedidoFechamento({ row: atual, aplicar: (campos) => salvarCampos(rowId, campos) })
+      return
+    }
+    return salvarCampos(rowId, { [col.id]: value, ...efeitoStatusNaDataFech(atual, col, value) })
+  }
+
+  async function salvarCampos(rowId, campos) {
+    setRows(prev => prev.map(r => r.id === rowId ? { ...r, ...campos } : r))
     if (!supabaseReady || !activeEmpresaId) return
     const row = rows.find(r => r.id === rowId)
-    const novosValores = { ...row, [col.id]: value, ...extra }
+    const novosValores = { ...row, ...campos }
     delete novosValores.id
     const { error } = await supabase
       .from('crm_linhas')
@@ -983,13 +1004,14 @@ export default function CRM() {
 
     const fech = (supabaseReady && activeEmpresaId)
       ? fechYtd
-      : somarFechamentos(fechamentosLocais(rows, { status: statusCol?.id, dataFechamento: dataFechCol?.id, valor: valorCol?.id }))
+      : somarFechamentos(fechamentosLocais(rows, { status: statusCol?.id, dataFechamento: dataFechCol?.id, valor: valorCol?.id, valorFechamento: valorFechCol?.id }))
 
+    // ticket = valor de fechamento ÷ fechados com valor > 0 (vazio e R$ 0 ficam fora; 071)
     const total = fech && fech.qtd > 0 ? fech.valor : null
-    const avg = fech && fech.qtd > 0 ? fech.valor / fech.qtd : null
+    const avg = fech ? ticketMedio(fech.valor, fech.qtdComValor) : null
 
     return { count, total, avg }
-  }, [rows, fechYtd, activeEmpresaId, dataEntradaCol, dataFechCol, valorCol, statusCol, currentYear])
+  }, [rows, fechYtd, activeEmpresaId, dataEntradaCol, dataFechCol, valorCol, valorFechCol, statusCol, currentYear])
 
   // Scroll infinito (mobile): janeia a lista já carregada em memória, sem nova consulta ao banco.
   useEffect(() => { setMobileVisibleCount(20) }, [filtered])
@@ -1072,12 +1094,25 @@ export default function CRM() {
   // Um único UPDATE no banco (crm_linhas_atualizar_em_massa, migration_024):
   // merge do valor no jsonb de cada linha + regra da data de fechamento,
   // com a RLS do usuário logado. Devolve quantas linhas foram atualizadas.
-  async function aplicarEmMassa(col, value) {
-    const ids = idsSelecionados
+  async function aplicarEmMassa(col, value, idsConfirmados = null) {
+    const ids = idsConfirmados || idsSelecionados
     setBulkMenu(null)
     if (!ids.length || !col) return
+    // → "Fechado": cada negócio usa o valor da proposta; sem proposta fica de fora.
+    // Primeiro a confirmação (explica e lista os que serão pulados).
+    const fechando = col.slug === 'status' && value === 'Fechado' && !!valorFechCol
+    if (fechando && !idsConfirmados) {
+      const { aplicar, pulados } = separarFechamentoEmMassa(rows, ids, { status: statusCol?.id, proposta: valorCol?.id, cliente: clienteCol?.id })
+      setConfirmaFechMassa({ col, value, aplicar, pulados })
+      return
+    }
     if (!supabaseReady || !activeEmpresaId) {
-      setRows(prev => prev.map(r => ids.includes(r.id) ? { ...r, [col.id]: value, ...efeitoStatusNaDataFech(r, col, value) } : r))
+      setRows(prev => prev.map(r => {
+        if (!ids.includes(r.id)) return r
+        const extra = efeitoStatusNaDataFech(r, col, value)
+        if (fechando && !temValor(r[valorFechCol.id])) extra[valorFechCol.id] = numeroOuNulo(r[valorCol?.id])
+        return { ...r, [col.id]: value, ...extra }
+      }))
       return
     }
     setBulkSalvando(true)
@@ -1513,7 +1548,12 @@ export default function CRM() {
             </div>
             <div className="crm-card-row2">
               <span className="crm-card-date">{dataEntradaCol ? (fmtDate(row[dataEntradaCol.id]) || '—') : ''}</span>
-              <span className="crm-card-value">{valorCol ? (row[valorCol.id] ? fmtMoney(row[valorCol.id]) : '—') : ''}</span>
+              <span className="crm-card-value">
+                {valorCol ? (temValor(row[valorCol.id]) ? fmtMoney(row[valorCol.id]) : '—') : ''}
+                {valorFechCol && temValor(row[valorFechCol.id]) && (
+                  <span className="crm-card-fech"> · fechou {fmtMoney(row[valorFechCol.id])}</span>
+                )}
+              </span>
             </div>
             {origemCol && (
               <div className="crm-card-row3">{renderCellValue(row, origemCol)}</div>
@@ -1599,8 +1639,11 @@ export default function CRM() {
           onClose={closeDrawer}
           onSave={isDraft ? saveDraft : closeDrawer}
           onUpdateCell={(col, value) => {
-            if (isDraft) setDraftValues(prev => ({ ...prev, [col.id]: value, ...efeitoStatusNaDataFech(prev, col, value) }))
-            else updateCell(drawerRow.id, col, value)
+            if (isDraft) {
+              if (precisaPopupFechamento(drawerRow, col, value)) {
+                setPedidoFechamento({ row: drawerRow, aplicar: (campos) => setDraftValues(prev => ({ ...prev, ...campos })) })
+              } else setDraftValues(prev => ({ ...prev, [col.id]: value, ...efeitoStatusNaDataFech(prev, col, value) }))
+            } else updateCell(drawerRow.id, col, value)
           }}
           onAddOption={openOptionsModal}
           onDelete={() => {
@@ -1729,6 +1772,34 @@ export default function CRM() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Popup ao passar para "Fechado" (migration_069) */}
+      {pedidoFechamento && statusCol && (
+        <FechamentoModal
+          nome={(clienteCol && pedidoFechamento.row[clienteCol.id]) || ''}
+          proposta={valorCol ? pedidoFechamento.row[valorCol.id] : null}
+          dataInicial={todayISO()}
+          onCancelar={() => setPedidoFechamento(null)}
+          onConfirmar={(v) => {
+            const campos = camposDoFechamento(idsFechamento, statusCol.id, v)
+            const pedido = pedidoFechamento
+            setPedidoFechamento(null)
+            if (campos) pedido.aplicar(campos)
+          }}
+        />
+      )}
+      {confirmaFechMassa && (
+        <FechamentoMassaModal
+          qtd={confirmaFechMassa.aplicar.length}
+          pulados={confirmaFechMassa.pulados}
+          onCancelar={() => setConfirmaFechMassa(null)}
+          onConfirmar={() => {
+            const { col, value, aplicar } = confirmaFechMassa
+            setConfirmaFechMassa(null)
+            aplicarEmMassa(col, value, aplicar)
+          }}
+        />
       )}
 
       {/* Modal de confirmação de exclusão (linha ou coluna) */}

@@ -108,3 +108,9 @@
   .quarter-bar { gap: 6px; }
   .q-pill { font-size: 12px; padding: 10px 0; }
 }
+
+/* aviso discreto: fechados do ano com "Valor de fechamento" vazio (fora do Faturamento/Ticket) */
+.proj-aviso { margin-top: 4px; font-size: 11px; color: rgba(255, 255, 255, 0.6); }
+
+/* prolu_admin entrando como escritório: indicadores só em memória */
+.ind-aviso-leitura { margin-top: 4px; font-size: 12px; color: var(--ink-40); }

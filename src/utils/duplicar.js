@@ -52,6 +52,22 @@ async function copiarNivel(tabela, fk, mapa, { ordenar = true } = {}) {
   return novoMapa
 }
 
+// Prazo das etapas (migration_068): "após etapa X" guarda o id da etapa X.
+// A cópia veio com o id da etapa ORIGINAL; troca pelo da etapa copiada.
+// Referência que já estava inválida (etapa excluída) fica como está e a tela
+// continua avisando. Banco sem a 068 (coluna inexistente): nada a fazer.
+async function remapearReferenciasDePrazo(precificacaoId, mapaEtapas) {
+  const { data, error } = await supabase.from('precificacao_etapas')
+    .select('id, prazo_apos_etapa_id').eq('precificacao_id', precificacaoId).not('prazo_apos_etapa_id', 'is', null)
+  if (error || !data?.length) return
+  for (const e of data) {
+    const novo = mapaEtapas[e.prazo_apos_etapa_id]
+    if (!novo) continue
+    const { error: errUpd } = await supabase.from('precificacao_etapas').update({ prazo_apos_etapa_id: novo }).eq('id', e.id)
+    if (errUpd) throw errUpd
+  }
+}
+
 async function desfazer(tabela, id) {
   await supabase.from(tabela).delete().eq('id', id)
 }
@@ -76,6 +92,7 @@ export async function duplicarPrecificacao(precificacaoId, { usuarioId } = {}) {
   try {
     const raiz = { [orig.id]: nova.id }
     const etapas = await copiarNivel('precificacao_etapas', 'precificacao_id', raiz)
+    await remapearReferenciasDePrazo(nova.id, etapas)
     const tarefas = await copiarNivel('precificacao_tarefas', 'etapa_id', etapas)
     await copiarNivel('precificacao_subtarefas', 'tarefa_id', tarefas)
     await copiarNivel('precificacao_custos_extras', 'precificacao_id', raiz)

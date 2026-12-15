@@ -31,10 +31,19 @@ function fmtHora(d) {
   return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 }
 
+// colunas de prazo das etapas (migration_068)
+const SELECT_ETAPA = 'id, nome, ordem, prazo_dias, prazo_tipo, prazo_apos_etapa_id'
+
 async function carregarEtapasTree(precificacaoId) {
-  const { data: etapasRows } = await supabase
-    .from('precificacao_etapas').select('id, nome, ordem')
+  let { data: etapasRows, error: erroEtapas } = await supabase
+    .from('precificacao_etapas').select(SELECT_ETAPA)
     .eq('precificacao_id', precificacaoId).order('ordem')
+  // banco ainda sem a migration_068: carrega sem os prazos
+  if (erroEtapas) {
+    ({ data: etapasRows } = await supabase
+      .from('precificacao_etapas').select('id, nome, ordem')
+      .eq('precificacao_id', precificacaoId).order('ordem'))
+  }
   const etapaIds = (etapasRows || []).map((e) => e.id)
 
   let tarefasRows = []
@@ -424,10 +433,18 @@ export default function PrecificacaoDetalhe() {
   // ── Etapas ──
   async function refetchEtapas() { setEtapas(await carregarEtapasTree(id)) }
 
+  // etapa nova já vem com prazo em dias úteis, depois da etapa anterior
+  // (a primeira, desde o início do projeto); os dias ficam por preencher
   async function handleAddEtapa() {
-    const { data, error } = await supabase.from('precificacao_etapas')
-      .insert({ precificacao_id: id, nome: '', ordem: etapas.length })
-      .select('id, nome, ordem').single()
+    const anterior = etapas[etapas.length - 1]
+    const base = { precificacao_id: id, nome: '', ordem: etapas.length }
+    let { data, error } = await supabase.from('precificacao_etapas')
+      .insert({ ...base, prazo_tipo: 'uteis', prazo_apos_etapa_id: anterior?.id ?? null })
+      .select('*').single()
+    // banco ainda sem a migration_068: cria sem os campos de prazo
+    if (error && /prazo_/.test(error.message || '')) {
+      ({ data, error } = await supabase.from('precificacao_etapas').insert(base).select('*').single())
+    }
     if (error || !data) { toast('Erro ao criar etapa'); return }
     setEtapas((prev) => [...prev, { ...data, tarefas: [] }])
     markSaved()
@@ -437,6 +454,16 @@ export default function PrecificacaoDetalhe() {
     setEtapas((prev) => prev.map((e) => e.id === etapaId ? { ...e, nome } : e))
     const { error } = await supabase.from('precificacao_etapas').update({ nome }).eq('id', etapaId)
     if (error) toast('Erro ao renomear etapa'); else markSaved()
+  }
+  // prazo da etapa (dias, tipo, referência): grava e, se falhar, volta
+  async function handleSetEtapaPrazo(etapaId, campos) {
+    const antes = etapas.find((e) => e.id === etapaId)
+    setEtapas((prev) => prev.map((e) => e.id === etapaId ? { ...e, ...campos } : e))
+    const { error } = await supabase.from('precificacao_etapas').update(campos).eq('id', etapaId)
+    if (error) {
+      if (antes) setEtapas((prev) => prev.map((e) => e.id === etapaId ? { ...e, ...Object.fromEntries(Object.keys(campos).map((k) => [k, antes[k] ?? null])) } : e))
+      toast('Erro ao salvar o prazo da etapa')
+    } else markSaved()
   }
   async function handleDeleteEtapa(etapaId) {
     setEtapas((prev) => prev.filter((e) => e.id !== etapaId))
@@ -936,6 +963,7 @@ export default function PrecificacaoDetalhe() {
           onRenameEtapa={handleRenameEtapa}
           onDeleteEtapa={handleDeleteEtapa}
           onReorderEtapas={handleReorderEtapas}
+          onSetEtapaPrazo={handleSetEtapaPrazo}
           onAddTarefa={handleAddTarefa}
           onRenameTarefa={handleRenameTarefa}
           onSetTarefaHoras={handleSetTarefaHoras}

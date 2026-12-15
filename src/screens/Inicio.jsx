@@ -163,7 +163,7 @@ export default function Inicio() {
   const [resumo, setResumo] = useState(() => {
     if (supabaseReady) return { faturamento: 0, planoDone: 0, planoTotal: 0 }
     const { valor: faturamento } = somarFechamentos(fechamentosLocais(CRM_ROWS, {
-      status: '__status', dataFechamento: '__date_close', valor: '__valor',
+      status: '__status', dataFechamento: '__date_close', valor: '__valor', valorFechamento: '__valor_fech',
     }))
     return {
       faturamento,
