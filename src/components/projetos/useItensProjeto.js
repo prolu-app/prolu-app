@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase, supabaseReady } from '../../services/supabaseClient.js'
-import { idsDaSubarvore, moverItem, proximaOrdem } from '../../utils/projetos.js'
+import { idsDaSubarvore, moverItem, proximaOrdem, gravarItemOtimista } from '../../utils/projetos.js'
 import { msgErro } from '../../screens/Projetos.jsx'
 
 // Itens (etapas, tarefas e subtarefas) de um projeto, com as gravações usadas
@@ -31,19 +31,7 @@ export default function useItensProjeto(projetoId, toast) {
 
   useEffect(() => { carregar() }, [carregar])
 
-  const atualizar = useCallback(async (itemId, campos) => {
-    const antes = itensRef.current.find(i => i.id === itemId)
-    if (!antes) return false
-    setItens(lista => lista.map(i => (i.id === itemId ? { ...i, ...campos } : i)))
-    const { data, error } = await supabase.from('projeto_itens').update(campos).eq('id', itemId).select(SELECT_ITEM).maybeSingle()
-    if (error || !data) {
-      setItens(lista => lista.map(i => (i.id === itemId ? antes : i)))
-      toast(msgErro(error, 'Não foi possível salvar a alteração'))
-      return false
-    }
-    setItens(lista => lista.map(i => (i.id === itemId ? data : i)))
-    return true
-  }, [toast])
+  const { atualizar, excluir } = useGravacoesItens(setItens, itensRef, toast)
 
   const criar = useCallback(async (parentId, nome) => {
     const irmaos = itensRef.current.filter(i => (i.parent_id || null) === (parentId || null))
@@ -56,15 +44,6 @@ export default function useItensProjeto(projetoId, toast) {
     setItens(lista => [...lista, data])
     return data
   }, [projetoId, toast])
-
-  const excluir = useCallback(async (itemId) => {
-    const { data, error } = await supabase.from('projeto_itens').delete().eq('id', itemId).select('id')
-    if (error || !data?.length) { toast(msgErro(error, 'Não foi possível excluir')); return false }
-    const saem = idsDaSubarvore(itensRef.current, itemId)
-    setItens(lista => lista.filter(i => !saem.has(i.id)))
-    toast('Excluído')
-    return true
-  }, [toast])
 
   const mover = useCallback(async (itemId, direcao) => {
     const lista = itensRef.current
@@ -82,4 +61,28 @@ export default function useItensProjeto(projetoId, toast) {
   }, [toast])
 
   return { itens, estado, recarregar: carregar, atualizar, criar, excluir, mover }
+}
+
+// Gravações de um item, usadas pela página do projeto/item e pelas listas de
+// Controle e Alinhamento (useItensEscritorio). Otimista: a tela muda na hora
+// e volta atrás se o servidor recusar.
+//   atualizar(id, campos) → true/false · excluir(id) → true/false
+export function useGravacoesItens(setItens, itensRef, toast) {
+  const atualizar = useCallback((itemId, campos) => gravarItemOtimista({
+    ler: () => itensRef.current,
+    escrever: setItens,
+    salvar: (id, c) => supabase.from('projeto_itens').update(c).eq('id', id).select(SELECT_ITEM).maybeSingle(),
+    avisar: (error) => toast(msgErro(error, 'Não foi possível salvar a alteração')),
+  }, itemId, campos), [setItens, itensRef, toast])
+
+  const excluir = useCallback(async (itemId) => {
+    const { data, error } = await supabase.from('projeto_itens').delete().eq('id', itemId).select('id')
+    if (error || !data?.length) { toast(msgErro(error, 'Não foi possível excluir')); return false }
+    const saem = idsDaSubarvore(itensRef.current, itemId)
+    setItens(lista => lista.filter(i => !saem.has(i.id)))
+    toast('Excluído')
+    return true
+  }, [setItens, itensRef, toast])
+
+  return { atualizar, excluir }
 }

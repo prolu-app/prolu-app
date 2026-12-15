@@ -44,6 +44,7 @@ const Planos = lazy(() => import('./screens/Planos.jsx'))
 const Projetos = lazy(() => import('./screens/Projetos.jsx'))
 const ProjetoDetalhe = lazy(() => import('./screens/ProjetoDetalhe.jsx'))
 const ProjetoItem = lazy(() => import('./screens/ProjetoItem.jsx'))
+const ProjetosTarefas = lazy(() => import('./screens/ProjetosTarefas.jsx'))
 const ContaSuspensa = lazy(() => import('./screens/ContaSuspensa.jsx'))
 
 // enquanto o pedaço de uma tela baixa (fora do AppLayout)
@@ -159,7 +160,8 @@ export default function App() {
         <Route path="/cliente-ideal" element={<RotaProtegida temAcesso={acesso.clienteIdeal}><BloqueioPlano recurso="ferramentas_mentoria"><ClienteIdeal /></BloqueioPlano></RotaProtegida>} />
         <Route path="/indicadores" element={<RotaProtegida temAcesso={acesso.indicadores}><BloqueioPlano recurso="indicadores"><Indicadores /></BloqueioPlano></RotaProtegida>} />
         <Route path="/agente-prolu" element={<RotaProtegida temAcesso={acesso.agenteProlu}><BloqueioPlano recurso="ferramentas_mentoria"><AgentePrl /></BloqueioPlano></RotaProtegida>} />
-        {/* Gestão de Projetos: só por URL direta por enquanto (menu segue "em breve") */}
+        {/* Gestão de Projetos (plano Business; abaixo dele, a vitrine do BloqueioPlano) */}
+        <Route path="/projetos/tarefas" element={<RotaProtegida temAcesso={acesso.projetosTarefas}><BloqueioPlano recurso="gestao_projetos"><ProjetosTarefas /></BloqueioPlano></RotaProtegida>} />
         <Route path="/projetos" element={<RotaProtegida temAcesso={acesso.projetos}><BloqueioPlano recurso="gestao_projetos"><Projetos /></BloqueioPlano></RotaProtegida>} />
         <Route path="/projetos/:id" element={<RotaProtegida temAcesso={acesso.projetos}><BloqueioPlano recurso="gestao_projetos"><ProjetoDetalhe /></BloqueioPlano></RotaProtegida>} />
         <Route path="/projetos/:id/itens/:itemId" element={<RotaProtegida temAcesso={acesso.projetos}><BloqueioPlano recurso="gestao_projetos"><ProjetoItem /></BloqueioPlano></RotaProtegida>} />

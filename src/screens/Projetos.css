@@ -20,22 +20,74 @@
   display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 6px;
 }
 .pj-busca-limpar svg { width: 13px; height: 13px; stroke: var(--ink-40); stroke-width: 2; fill: none; }
-.pj-filtro { min-width: 0; }
+.pj-toolbar .pj-busca-limpar { right: 0; width: 44px; height: 44px; }
+.pj-filtro { min-width: 0; display: flex; align-items: center; gap: 8px; }
+.pj-filtro-rotulo { flex: none; font-size: 13px; font-weight: 600; color: var(--ink-60); }
+.pj-filtro > :last-child { flex: 1; min-width: 0; }
+.pj-vazio .pj-vazio-link { min-height: 44px; padding: 0 8px; margin-top: 8px; font-size: 14px; }
 
-.pj-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.pj-lista .pj-card {
-  display: flex; flex-direction: column; gap: 12px; padding: 16px;
-  background: var(--white); border-radius: var(--r-md); box-shadow: var(--shadow-rest);
-  color: inherit; text-decoration: none; transition: box-shadow 0.15s, transform 0.15s;
+/* ── lista de projetos em linhas (ListaProjetos.jsx) ──
+   Mesma família da tabela de itens: cartão branco, sombra suave, linhas com
+   borda fina. Celular (mobile-first): bloco compacto, sem rolagem lateral.
+   Desktop (≥ 860 px): colunas Projeto | Situação | Progresso | Horas | Prazo | >. */
+.pj-pl { background: var(--white); border-radius: var(--r-md); box-shadow: var(--shadow-rest); overflow: hidden; }
+.pj-pl .pj-pl-lista { list-style: none; margin: 0; padding: 0; }
+.pj-pl-lista > li + li { border-top: 1px solid var(--ink-divider); }
+.pj-pl-cab { display: none; }
+.pj-pl .pj-pl-linha {
+  display: grid; grid-template-columns: minmax(0, 1fr) 20px; align-items: center; gap: 6px 12px;
+  min-height: 64px; padding: 12px 12px 12px 16px; color: var(--ink); text-decoration: none;
+  transition: background-color 0.15s;
 }
-.pj-lista .pj-card:hover { box-shadow: var(--shadow-float); }
-.pj-lista .pj-card:focus-visible { outline: 2px solid var(--green-deep); outline-offset: 2px; }
-.pj-card-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.pj-card-nomes { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.pj-card-nome { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 15px; color: var(--ink); overflow-wrap: anywhere; }
-.pj-card-cliente { font-size: 13px; color: var(--ink-60); overflow-wrap: anywhere; }
-.pj-card-topo .pill { flex: none; }
-.pj-card-rodape { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-60); }
+@media (hover: hover) { .pj-pl .pj-pl-linha:hover { background: rgba(18, 18, 16, 0.03); } }
+.pj-pl .pj-pl-linha:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--ink-40), inset 0 0 0 4px rgba(18, 18, 16, 0.08); background: rgba(18, 18, 16, 0.03); }
+.pj-pl-nome { grid-column: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pj-pl-nome-texto { font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-pl-cliente { font-size: 12.5px; color: var(--ink-60); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-pl-meta { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; font-size: 12.5px; color: var(--ink-60); }
+.pj-pl-sit { order: 1; display: inline-flex; }
+.pj-pl-prazo { order: 2; white-space: nowrap; }
+.pj-pl-prog { order: 3; display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.pj-pl-horas { display: none; white-space: nowrap; }
+.pj-pl .pill { font-size: 12px; }
+.pj-pl-barra { flex: none; width: 72px; height: 6px; border-radius: 99px; background: var(--gray-soft); overflow: hidden; }
+.pj-pl-barra span { display: block; height: 100%; border-radius: 99px; background: var(--green-deep); }
+.pj-pl-prog-num { font-weight: 600; white-space: nowrap; }
+.pj-pl-atrasados { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; color: var(--red); white-space: nowrap; }
+.pj-pl-atrasados svg { width: 13px; height: 13px; stroke: currentColor; stroke-width: 2; fill: none; }
+.pj-pl-prazo-vencido { color: var(--red); font-weight: 600; }
+.pj-pl-vazio { color: var(--ink-40); }
+.pj-pl-seta { grid-column: 2; grid-row: 1 / span 2; width: 18px; height: 18px; stroke: var(--ink-40); stroke-width: 2; fill: none; }
+.pj-pl .pj-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* esqueleto */
+.pj-pl-linha-esq .pj-esq-nome { height: 12px; }
+.pj-pl-esq-cliente { width: 30%; margin-top: 6px; }
+.pj-pl-esq-pill { width: 56px; height: 18px; }
+.pj-pl-esq-barra { width: 96px; }
+.pj-pl-esq-curta { width: 64px; }
+
+@media (min-width: 860px) {
+  .pj-pl {
+    --pj-pl-cols: minmax(220px, 1fr) 120px 180px 136px 104px 20px;
+  }
+  .pj-pl-cab {
+    display: grid; grid-template-columns: var(--pj-pl-cols); gap: 16px; align-items: center;
+    min-height: 40px; padding: 0 16px; border-bottom: 1px solid var(--ink-divider);
+    font-family: 'Montserrat', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
+    text-transform: uppercase; color: var(--ink-60);
+  }
+  .pj-pl .pj-pl-linha { grid-template-columns: var(--pj-pl-cols); gap: 16px; min-height: 60px; padding: 8px 16px; }
+  .pj-pl-meta { display: contents; }
+  .pj-pl-sit, .pj-pl-prazo, .pj-pl-prog, .pj-pl-horas { order: 0; }
+  .pj-pl-sit { grid-column: 2; }
+  .pj-pl-prog { grid-column: 3; }
+  .pj-pl-horas { grid-column: 4; display: block; }
+  .pj-pl-prazo { grid-column: 5; }
+  .pj-pl-seta { grid-column: 6; grid-row: auto; }
+  .pj-pl-prazo-rotulo { display: none; }
+  .pj-pl-meta > span { font-size: 13px; }
+}
+
 .pj-prazo-vencido { color: var(--red); font-weight: 600; }
 
 .pj-progresso { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -275,11 +327,93 @@ input.pj-cx.pj-item-titulo-cx { height: 44px; }
 @media (min-width: 640px) {
   .pj-toolbar { flex-direction: row; align-items: center; }
   .pj-busca { flex: 1; max-width: 420px; }
-  .pj-filtro { width: 230px; }
-  .pj-lista { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .pj-filtro { width: 260px; }
   .pj-campos-2 { grid-template-columns: 1fr 1fr; }
   .modal.pj-modal { width: 520px; padding: 28px; }
   .pj-cab, .pj-fin { padding: 20px 22px; }
   .pj-cab .pj-cab-titulo { font-size: 24px; }
   .pj-fin-grade { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
+
+/* ── Todas as tarefas (/projetos/tarefas): abas, filtros e listas em grupos ── */
+.pj-abas { display: flex; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid var(--ink-divider); }
+.pj-aba {
+  min-height: 44px; padding: 0 16px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent;
+  background: none; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 600; color: var(--ink-60);
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+}
+.pj-aba[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--ink); }
+.pj-aba:focus-visible { outline: none; box-shadow: var(--pj-anel); }
+@media (hover: hover) { .pj-aba:hover { color: var(--ink); } }
+
+/* filtros: no celular uma faixa que rola por dentro (a página não rola de lado);
+   em telas largas quebram linha */
+.pj-lst-filtros {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 4px 2px;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
+}
+.pj-lst-filtro { flex: none; width: 200px; }
+.pj-lst-filtro-status { width: 176px; }
+@media (min-width: 860px) { .pj-lst-filtros { flex-wrap: wrap; overflow: visible; } }
+
+/* chave liga/desliga: o rótulo inteiro é o alvo (44 px) */
+.pj-chave {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px;
+  border-radius: var(--r-sm); font-size: 13px; color: var(--ink-80); cursor: pointer; white-space: nowrap; position: relative;
+}
+.pj-chave input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.pj-chave-trilho {
+  flex: none; width: 32px; height: 18px; border-radius: 99px; background: var(--ink-30); position: relative; transition: background 0.15s;
+}
+.pj-chave-trilho span {
+  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--white);
+  box-shadow: 0 1px 2px rgba(18, 18, 16, 0.2); transition: transform 0.15s;
+}
+.pj-chave input:checked + .pj-chave-trilho { background: var(--green-ink); }
+.pj-chave input:checked + .pj-chave-trilho span { transform: translateX(14px); }
+.pj-chave input:focus-visible + .pj-chave-trilho { box-shadow: 0 0 0 3px rgba(18, 18, 16, 0.16); }
+@media (prefers-reduced-motion: reduce) { .pj-chave-trilho, .pj-chave-trilho span { transition: none; } }
+
+/* cabeçalho de grupo (pessoa ou janela de vencimento): botão de 44 px que recolhe */
+.pj-lg-cab { background: #f8f7f3; }
+.pj-tb-corpo > .pj-lg-cab:not(:first-child) { border-top: 1px solid rgba(18, 18, 16, 0.1); }
+.pj-lg-celula { grid-column: 1 / -1; padding: 0 4px; }
+.pj-lg-botao {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 8px; border: 0; border-radius: var(--r-sm);
+  background: none; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 700; color: var(--ink); text-align: left;
+}
+.pj-lg-botao:focus-visible { outline: none; box-shadow: var(--pj-anel); }
+.pj-lg-seta { width: 16px; height: 16px; flex: none; stroke: var(--ink-60); stroke-width: 2; fill: none; }
+.pj-lg-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-lg-contagem {
+  flex: none; min-width: 24px; height: 22px; padding: 0 8px; border-radius: 99px; background: var(--gray-soft);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--ink-60);
+}
+.pj-lg-icone { flex: none; display: inline-flex; color: var(--ink-60); }
+.pj-lg-icone svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; fill: none; }
+/* vermelho só no ícone (não é texto); nome e contagem com contraste ≥ 4,5:1 */
+@media (hover: hover) { .pj-lg-botao:hover { background: rgba(18, 18, 16, 0.04); } }
+
+.pj-lst-acao { margin-top: 8px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.pj-td-aviso.pj-td-aviso-compacta { padding: 8px 16px 12px; }
+.pj-td-aviso-compacta .pj-lst-acao { margin-top: 0; }
+
+/* esqueleto de carregamento: mesmas colunas e altura das linhas */
+.pj-esq { display: block; height: 10px; border-radius: 99px; background: var(--gray-soft); animation: pj-esq 1.2s ease-in-out infinite; }
+.pj-esq-circulo { flex: none; width: 20px; height: 20px; margin: 0 12px; }
+.pj-esq-nome { height: 12px; }
+.pj-esq-curta { width: 64%; margin-left: 8px; }
+.pj-esq-mini { width: 48px; margin-right: 24px; }
+@keyframes pj-esq { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .pj-esq { animation: none; } }
+
+/* "Mostrando: Todos ▾" (aba Por pessoa): o seletor de pessoa em destaque */
+.pj-mostrando { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.pj-mostrando-rotulo { flex: none; font-size: 15px; font-weight: 600; color: var(--ink-80); }
+.pj-mostrando-sel { flex: 1; min-width: 0; max-width: 280px; }
+
+/* texto de ajuda de cada aba de Todas as tarefas */
+.pj-aba-ajuda { margin: 0 0 12px; font-size: 13px; line-height: 1.45; color: var(--ink-60); }
+/* grupo de alerta (Atrasados / Início atrasado): vermelho só no ícone */
+.pj-lg-icone.pj-lg-icone-alerta { color: var(--red); }
+.pj-lg-alerta .pj-lg-contagem { background: var(--red-soft); color: var(--ink-80); }

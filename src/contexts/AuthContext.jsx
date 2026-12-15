@@ -249,9 +249,11 @@ export function AuthProvider({ children }) {
     agenteProlu:      isGestorOuSuperior,
     baseConhecimento: true, // todos podem ver
     editarConteudo:   isGestorOuSuperior, // criar/editar na BC
-    // Projetos (em breve): o painel segue a regra do Painel Comercial; etapas,
-    // tarefas e cronograma são de todos (o colaborador executa as tarefas)
-    projetosVisaoGeral: isEmpresaMaster,
+    // Projetos: Visão Geral (/projetos) e Todas as tarefas (/projetos/tarefas)
+    // para todos os papéis; o que é R$ (projeto_financeiro) só o master vê, e
+    // o que cada um grava é decidido no servidor e em utils/projetos.js.
+    // Cronograma segue "em breve" no menu (fase 5).
+    projetosVisaoGeral: true,
     projetosTarefas:  true,
     projetosCronograma: true,
     // Gestão de Projetos (/projetos, migration_063): todos os papéis veem;

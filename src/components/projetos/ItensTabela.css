@@ -132,6 +132,31 @@ input.pj-cx-input:focus, .pj-cx-campo:focus-within { box-shadow: var(--pj-anel);
 
 /* nome */
 .pj-cx.pj-nome { flex: 1 1 0; width: auto; font-size: 14px; color: var(--ink); }
+/* nome + contexto ("Projeto › Etapa") empilhados na MESMA caixa de 44 px */
+.pj-cx.pj-nome.pj-nome-ctx { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; line-height: 1.25; }
+.pj-nome-ctx .pj-nome-texto { max-width: 100%; }
+.pj-ctx {
+  display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 11.5px; font-weight: 400; color: var(--ink-60); text-decoration: none;
+}
+.pj-ctx-estreito { display: none; }
+
+/* item que vai sair da lista (Controle/Alinhamento): "Concluído · Desfazer"
+   por ~3 s e depois some suavemente; sem animação com movimento reduzido */
+.pj-saida { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; font-size: 12.5px; color: var(--ink-60); white-space: nowrap; }
+.pj-saida-ponto { color: var(--ink-40); }
+.pj-saida-desfazer {
+  min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; cursor: pointer;
+  font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 2px;
+}
+.pj-saida-desfazer:focus-visible { outline: none; box-shadow: var(--pj-anel); }
+@media (hover: hover) { .pj-saida-desfazer:hover { background: rgba(18, 18, 16, 0.06); } }
+.pj-tr.pj-tr-saindo { transition: opacity 0.25s ease; }
+.pj-tr.pj-tr-sumindo { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .pj-tr.pj-tr-saindo { transition: none; }
+  .pj-tr.pj-tr-sumindo { opacity: 1; }
+}
 .pj-nome-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* seta e círculo: 44×44 de toque */
@@ -171,6 +196,13 @@ input.pj-cx-input:focus, .pj-cx-campo:focus-within { box-shadow: var(--pj-anel);
 .pj-prazo-atrasado .pj-prazo-data { color: var(--red); font-weight: 600; }
 .pj-prazo-rotulo { font-size: 12px; font-weight: 600; color: var(--red); }
 .pj-d-curta { display: none; }
+
+/* aba "Por data de início": a coluna de data edita o início e mostra o prazo
+   final ao lado, menor (no quadro estreito, embaixo) */
+.pj-tb.pj-tb-inicio { --pj-cols: minmax(232px, 1fr) 176px 136px 200px 152px 44px; min-width: 920px; }
+.pj-td-inicio { gap: 4px; }
+.pj-td-inicio > .dp-trigger.pj-cx.pj-cx { width: auto; flex: none; }
+.pj-data-sec { flex: none; font-size: 12px; color: var(--ink-60); white-space: nowrap; }
 
 /* horas: número à direita; 20 px reservados para as setas nos dois modos
    (exibindo e editando), então o número não pula ao editar */
@@ -270,4 +302,9 @@ input.pj-cx-input:focus, .pj-cx-campo:focus-within { box-shadow: var(--pj-anel);
   .dp-trigger.pj-cx.pj-cx { padding: 0 4px; }
   .pj-d-longa { display: none; }
   .pj-d-curta { display: inline; }
+  .pj-ctx-estreito { display: inline; }
+  .pj-tb.pj-tb-inicio { --pj-cols: minmax(0, 1fr) 92px 72px; min-width: 0; }
+  .pj-td-inicio { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding: 2px 0; }
+  .pj-td-inicio > .dp-trigger.pj-cx.pj-cx { height: 36px; }
+  .pj-td-inicio .pj-data-sec { padding: 0 4px 4px; }
 }

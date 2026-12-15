@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useToast } from '../contexts/ToastContext.jsx'
 import { supabase, supabaseReady, fetchAllRows } from '../services/supabaseClient.js'
@@ -7,17 +7,20 @@ import { useSomenteLeitura } from '../components/BloqueioPlano.jsx'
 import PageHeader, { PageContainer } from '../components/PageHeader.jsx'
 import Select from '../components/Select.jsx'
 import { DatePicker } from '../components/DatePicker.jsx'
-import { IconPlus, IconSearch, IconClose, IconAlert } from '../components/Icons.jsx'
+import { IconPlus, IconSearch, IconClose } from '../components/Icons.jsx'
+import ListaProjetos, { ListaProjetosEsqueleto } from '../components/projetos/ListaProjetos.jsx'
 import {
-  SITUACOES, permissoesProjeto, resumoItens, filtrarProjetos, rotuloCliente, fmtData, hojeSP,
-  parseValorBR, parseTags,
+  SITUACOES, permissoesProjeto, filtrarProjetos, hojeSP, parseValorBR, parseTags,
+  SITUACAO_PADRAO_LISTA, opcoesSituacaoLista, SELECT_ITENS_LISTA_PROJETOS, linhasListaProjetos,
 } from '../utils/projetos.js'
 import '../components/estilosCompartilhados.css'
 import './Projetos.css'
 
-// Gestão de Projetos — lista (migration_063). Nada de R$ aqui: o financeiro
-// só aparece no detalhe e só para o master. Master e gestor criam projeto.
-// Gestor/comum não recebem projetos arquivados do servidor.
+// Gestão de Projetos — lista em linhas (migration_063). Nada de R$ na lista,
+// para nenhum papel: o financeiro só aparece no detalhe e só para o master
+// (o único R$ desta tela é o campo opcional do modal "Novo projeto", só do
+// master). Master e gestor criam projeto. Gestor/comum não recebem projetos
+// arquivados do servidor.
 
 export const SELECT_PROJETO =
   'id, nome, nome_oficial, cliente_id, cliente_nome, cidade, tags, origem, crm_linha_id, situacao, data_inicio, prazo_final, created_at, clientes(nome)'
@@ -46,7 +49,7 @@ export default function Projetos() {
   const [projetos, setProjetos] = useState([])
   const [itens, setItens] = useState([])
   const [carregando, setCarregando] = useState(true)
-  const [situacao, setSituacao] = useState('abertos')
+  const [situacao, setSituacao] = useState(SITUACAO_PADRAO_LISTA)
   const [busca, setBusca] = useState('')
   const [novo, setNovo] = useState(false)
 
@@ -57,7 +60,7 @@ export default function Projetos() {
     setCarregando(true)
     const [p, i] = await Promise.all([
       fetchAllRows(() => supabase.from('projetos').select(SELECT_PROJETO).eq('empresa_id', activeEmpresaId).order('created_at', { ascending: false }).order('id')),
-      fetchAllRows(() => supabase.from('projeto_itens').select('id, projeto_id, status, prazo').eq('empresa_id', activeEmpresaId).order('id')),
+      fetchAllRows(() => supabase.from('projeto_itens').select(SELECT_ITENS_LISTA_PROJETOS).eq('empresa_id', activeEmpresaId).order('id')),
     ])
     if (p.error || i.error) toast('Erro ao carregar projetos')
     setProjetos(p.data || [])
@@ -66,24 +69,10 @@ export default function Projetos() {
   }
 
   const hoje = hojeSP()
-  const resumos = useMemo(() => {
-    const porProjeto = new Map()
-    for (const it of itens) {
-      if (!porProjeto.has(it.projeto_id)) porProjeto.set(it.projeto_id, [])
-      porProjeto.get(it.projeto_id).push(it)
-    }
-    return new Map(projetos.map(p => [p.id, resumoItens(porProjeto.get(p.id), hoje)]))
-  }, [projetos, itens, hoje])
-
-  const filtrados = filtrarProjetos(projetos, { situacao, busca })
-
-  const opcoesSituacao = [
-    { value: 'abertos', label: perm.verArquivados ? 'Todos menos arquivados' : 'Todos' },
-    { value: 'ativo', label: 'Ativos' },
-    { value: 'pausado', label: 'Pausados' },
-    { value: 'concluido', label: 'Concluídos' },
-    ...(perm.verArquivados ? [{ value: 'arquivado', label: 'Arquivados' }] : []),
-  ]
+  const filtrados = useMemo(() => filtrarProjetos(projetos, { situacao, busca }), [projetos, situacao, busca])
+  const linhas = useMemo(() => linhasListaProjetos(filtrados, itens, hoje), [filtrados, itens, hoje])
+  const opcoesSituacao = opcoesSituacaoLista(perm.verArquivados)
+  const limparFiltros = () => { setBusca(''); setSituacao('abertos') }
 
   return (
     <PageContainer className="pj-pagina">
@@ -102,7 +91,7 @@ export default function Projetos() {
           <IconSearch className="pj-busca-icone" />
           <input
             className="pj-busca-input"
-            placeholder="Buscar por nome, cliente, cidade ou tag…"
+            placeholder="Buscar por projeto ou cliente…"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
             aria-label="Buscar projetos"
@@ -112,12 +101,13 @@ export default function Projetos() {
           )}
         </div>
         <div className="pj-filtro">
-          <Select value={situacao} onChange={setSituacao} options={opcoesSituacao} ariaLabel="Filtrar por situação" />
+          <span className="pj-filtro-rotulo" aria-hidden="true">Situação</span>
+          <Select value={situacao} onChange={setSituacao} options={opcoesSituacao} ariaLabel="Situação" />
         </div>
       </div>
 
       {carregando ? (
-        <p className="pj-vazio">Carregando…</p>
+        <ListaProjetosEsqueleto />
       ) : projetos.length === 0 ? (
         <div className="pj-vazio">
           <p className="pj-vazio-titulo">Nenhum projeto ainda.</p>
@@ -131,43 +121,11 @@ export default function Projetos() {
       ) : filtrados.length === 0 ? (
         <div className="pj-vazio">
           <p className="pj-vazio-titulo">Nenhum projeto encontrado.</p>
-          <p>Troque o filtro de situação ou a busca.</p>
+          <p>Nenhum projeto com essa busca ou situação.</p>
+          <button type="button" className="pj-link pj-vazio-link" onClick={limparFiltros}>Limpar filtros</button>
         </div>
       ) : (
-        <ul className="pj-lista">
-          {filtrados.map(p => {
-            const r = resumos.get(p.id) || { total: 0, pct: 0, atrasados: 0 }
-            const cliente = rotuloCliente(p)
-            const prazoVencido = p.prazo_final && p.prazo_final < hoje && !['concluido', 'arquivado'].includes(p.situacao)
-            return (
-              <li key={p.id}>
-                <Link to={`/projetos/${p.id}`} className="pj-card">
-                  <div className="pj-card-topo">
-                    <div className="pj-card-nomes">
-                      <span className="pj-card-nome">{p.nome}</span>
-                      {cliente && <span className="pj-card-cliente">{cliente}</span>}
-                    </div>
-                    <PillSituacao situacao={p.situacao} />
-                  </div>
-
-                  <div className="pj-progresso" aria-label={`${r.pct}% concluído`}>
-                    <div className="pj-progresso-barra"><span style={{ width: `${r.pct}%` }} /></div>
-                    <span className="pj-progresso-num">{r.total ? `${r.pct}%` : 'Sem itens'}</span>
-                  </div>
-
-                  <div className="pj-card-rodape">
-                    <span className={prazoVencido ? 'pj-prazo-vencido' : ''}>
-                      {p.prazo_final ? `Prazo ${fmtData(p.prazo_final)}` : 'Sem prazo final'}
-                    </span>
-                    {r.atrasados > 0 && (
-                      <span className="pj-chip-atrasado"><IconAlert /> {r.atrasados} {r.atrasados === 1 ? 'atrasado' : 'atrasados'}</span>
-                    )}
-                  </div>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+        <ListaProjetos linhas={linhas} />
       )}
 
       {novo && (

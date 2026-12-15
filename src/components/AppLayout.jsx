@@ -16,7 +16,10 @@ import './AppLayout.css'
 // aparece no menu se `acesso[access]` for true (o PERFIL decide). Itens sem
 // `access` são sempre visíveis. `recurso` (src/utils/planos.js) nunca
 // esconde: sem o plano, o item mostra uma estrela verde e abre a vitrine.
-// Seção `emBreve`: itens futuros, visíveis mas desativados (sem tela/rota).
+// Seção `emBreve`: seção inteira futura (chip ao lado do título). Item com
+// `soon`: futuro, visível mas desativado, com o chip "em breve" na linha.
+// `ativo(caminho)`: regra própria de item ativo (ex.: Visão Geral também nas
+// páginas de um projeto, mas não em /projetos/tarefas).
 const NAV_SECTIONS = [
   {
     key: 'comercial',
@@ -33,10 +36,13 @@ const NAV_SECTIONS = [
   {
     key: 'projetos',
     label: 'Projetos',
-    emBreve: true,
     items: [
-      { label: 'Visão Geral', Icon: IconProjetos, access: 'projetosVisaoGeral', soon: true },
-      { label: 'Etapas e Tarefas', Icon: IconTarefas, access: 'projetosTarefas', soon: true },
+      {
+        to: '/projetos', label: 'Visão Geral', Icon: IconProjetos, access: 'projetosVisaoGeral', recurso: 'gestao_projetos',
+        ativo: (c) => c === '/projetos' || (c.startsWith('/projetos/') && !c.startsWith('/projetos/tarefas')),
+      },
+      { to: '/projetos/tarefas', label: 'Todas as tarefas', Icon: IconTarefas, access: 'projetosTarefas', recurso: 'gestao_projetos' },
+      // fase 5
       { label: 'Cronograma', Icon: IconCalendar, access: 'projetosCronograma', soon: true },
     ],
   },
@@ -249,6 +255,7 @@ export default function AppLayout() {
                         <span className="nav-item disabled" key={item.label} title={`${item.label} — em breve`} aria-disabled="true">
                           <item.Icon className="nav-icon" />
                           <span className="nav-item-label">{item.label}</span>
+                          <span className="nav-soon-tag">em breve</span>
                         </span>
                       ) : (
                         <NavLink
@@ -256,7 +263,7 @@ export default function AppLayout() {
                           to={item.to}
                           end={item.end}
                           title={dica ? `${item.label} — ${dica}` : item.label}
-                          className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+                          className={({ isActive }) => `nav-item${(item.ativo ? item.ativo(location.pathname) : isActive) ? ' active' : ''}`}
                           onClick={closeOnMobile}
                         >
                           <item.Icon className="nav-icon" />

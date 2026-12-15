@@ -438,14 +438,23 @@ export function ConfirmarExclusao({ item, itens, onConfirmar, onCancelar }) {
 //   expansivel/expandido/onAlternar: seta à esquerda (null = sem seta)
 //   grupo: linha de etapa (contagem e progresso); progresso: resumoItens
 //   acoes: { atualizar(campos), excluir() → bool, mover(direcao), adicionarFilho() }
+//   contexto: texto pequeno sob o nome ("Projeto › Etapa"), nas listas de
+//     Controle e Alinhamento; contextoEstreito: só aparece no quadro estreito
+//     (ex.: o responsável, quando a coluna dele some)
+//   aviso: { texto, onDesfazer } — o item vai sair da lista em instantes
+//     ("Concluído · Desfazer"); sumindo: fase final (some suavemente)
+//   colunaData: 'prazo' (padrão) ou 'inicio' — na aba "Por data de início" a
+//     coluna de data edita a data de início e mostra o prazo final ao lado, menor
 export default function ItemLinha({
   item, href, profundidade = 0, horas, pi, hoje, pessoas, itens,
   expansivel = false, expandido = false, onAlternar,
   grupo = false, contagem, progresso, podeSubir = false, podeDescer = false, acoes,
+  contexto, contextoEstreito, aviso, sumindo = false, colunaData = 'prazo',
 }) {
   const [renomeando, setRenomeando] = useState(false)
   const [excluindo, setExcluindo] = useState(false)
   const nomeRef = useRef(null)
+  const linhaRef = useRef(null)
   const rotulo = NIVEL_ROTULO[item.nivel] || 'Item'
   const filhoRotulo = NIVEL_ROTULO[item.nivel + 1]
   const feito = item.status === 'concluido'
@@ -464,7 +473,8 @@ export default function ItemLinha({
   ].filter(Boolean)
 
   return (
-    <div role="row" className={`pj-tr pj-tr-n${item.nivel}${grupo ? ' pj-tr-grupo' : ''}${feito ? ' pj-tr-feito' : ''}${item.nivel === 3 && profundidade > 0 ? ' pj-tr-guia' : ''}`}
+    <div role="row" ref={linhaRef}
+      className={`pj-tr pj-tr-n${item.nivel}${grupo ? ' pj-tr-grupo' : ''}${feito ? ' pj-tr-feito' : ''}${item.nivel === 3 && profundidade > 0 ? ' pj-tr-guia' : ''}${aviso ? ' pj-tr-saindo' : ''}${sumindo ? ' pj-tr-sumindo' : ''}`}
       style={{ '--pj-recuo': profundidade }}>
       <div role="cell" className="pj-td pj-td-nome">
         {/* círculo no início da linha, nome logo depois; a seta de expandir
@@ -482,9 +492,31 @@ export default function ItemLinha({
             className="pj-nome"
           />
         ) : (
-          <Link ref={nomeRef} to={href} className="pj-cx pj-nome" title={item.nome}>
+          <Link ref={nomeRef} to={href} className={`pj-cx pj-nome${contexto ? ' pj-nome-ctx' : ''}`}
+            title={contexto ? `${item.nome} — ${contexto}` : item.nome}>
             <span className="pj-nome-texto">{item.nome}</span>
+            {contexto && (
+              <span className="pj-ctx">
+                <span className="pj-ctx-texto">{contexto}</span>
+                {contextoEstreito && <span className="pj-ctx-estreito"> · {contextoEstreito}</span>}
+              </span>
+            )}
           </Link>
+        )}
+        {aviso && (
+          <span className="pj-saida">
+            <span className="pj-saida-texto">{aviso.texto}</span>
+            <span className="pj-saida-ponto" aria-hidden="true">·</span>
+            <button type="button" className="pj-saida-desfazer"
+              aria-label={`Desfazer: “${item.nome}” ${aviso.texto.toLowerCase()}`}
+              onClick={() => {
+                aviso.onDesfazer()
+                // o botão some junto com o aviso: o foco vai para o círculo da linha
+                requestAnimationFrame(() => linhaRef.current?.querySelector('.pj-circulo')?.focus())
+              }}>
+              Desfazer
+            </button>
+          </span>
         )}
         {expansivel && (
           <button type="button" className="pj-seta" onClick={onAlternar} aria-expanded={expandido}
@@ -511,9 +543,24 @@ export default function ItemLinha({
       <div role="cell" className="pj-td pj-td-status">
         <CampoStatus status={item.status} editavel={pi.editarCampos} onChange={(status) => acoes.atualizar({ status })} />
       </div>
-      <div role="cell" className="pj-td pj-td-prazo">
-        <CampoPrazo item={item} editavel={pi.editarCampos} hoje={hoje} onChange={(prazo) => acoes.atualizar({ prazo })} />
-      </div>
+      {colunaData === 'inicio' ? (
+        <div role="cell" className="pj-td pj-td-prazo pj-td-inicio">
+          <CampoPrazo item={item} editavel={pi.editarCampos} hoje={hoje} campo="data_inicio" rotulo="Início"
+            onChange={(data_inicio) => acoes.atualizar({ data_inicio })} />
+          <span className="pj-data-sec">
+            {item.prazo ? (
+              <>
+                <span className="pj-d-longa">Prazo {fmtData(item.prazo)}</span>
+                <span className="pj-d-curta">até {item.prazo.slice(8, 10)}/{item.prazo.slice(5, 7)}</span>
+              </>
+            ) : <span className="pj-d-longa">Sem prazo</span>}
+          </span>
+        </div>
+      ) : (
+        <div role="cell" className="pj-td pj-td-prazo">
+          <CampoPrazo item={item} editavel={pi.editarCampos} hoje={hoje} onChange={(prazo) => acoes.atualizar({ prazo })} />
+        </div>
+      )}
       <div role="cell" className="pj-td pj-td-horas">
         <CampoHoras valor={horas?.realizadas} vazioVira={0} editavel={editaTrab} ariaLabel="Horas trabalhadas"
           onSalvar={(v) => acoes.atualizar({ horas_realizadas: v })} />
