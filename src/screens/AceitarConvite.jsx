@@ -71,12 +71,9 @@ export default function AceitarConvite() {
       return
     }
 
-    const { error: obErr } = await completeOnboarding({
-      nome: nome.trim(),
-      conviteId: convite.id,
-      empresaIdConvite: convite.empresa_id,
-      roleConvite: convite.role,
-    })
+    // completar_cadastro (migration_072) aplica o convite pendente deste
+    // e-mail: escritório e papel do convite, que fica aceito
+    const { error: obErr } = await completeOnboarding({ nome: nome.trim() })
 
     setBusy(false)
     if (obErr) { setError('Não foi possível concluir o cadastro: ' + obErr); return }

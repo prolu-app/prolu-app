@@ -32,6 +32,7 @@ Itens conhecidos, ainda não corrigidos, para entrar no roadmap.
 
 ## Cadastro ainda grava direto em `usuarios` pelo navegador
 
+- **Em andamento:** migration_072 cria a RPC `completar_cadastro` (DEFINER, valida tudo sozinha, uma transação só, idempotente) e o front passa a usá-la (`AuthContext.completeOnboarding`, que atende `Onboarding.jsx` e `AceitarConvite.jsx`). **Falta:** depois que todos estiverem no front novo, remover as policies "usuario autenticado cria empresa" e "usuario cria o próprio registro" (fecha também a criação de empresas sem limite). Empresas órfãs: `diagnosticos/empresas_orfas.sql`.
 - **Registrado em:** 2026-10-27 (Fase 0a)
 - **Prioridade:** média. O gatilho da 061 já impede o abuso; isto é para simplificar.
 - **Situação:** `AuthContext.completeOnboarding` insere em `empresas` e em `usuarios` a partir do navegador, e o gatilho `usuarios_protege` valida. Funciona, mas a regra fica espalhada entre o front e o gatilho.

@@ -124,10 +124,14 @@ export function AuthProvider({ children }) {
     return { error }
   }
 
-  // Completa o cadastro depois do signUp: cria a empresa (se for a primeira
-  // pessoa) ou vincula a um convite pendente, e cria o registro em `usuarios`.
-  async function completeOnboarding({ nome, empresaNome, conviteId, empresaIdConvite, roleConvite }) {
-    // O insert em `empresas` exige RLS com auth.uid() não nulo, ou seja, o
+  // Completa o cadastro depois do signUp pela RPC completar_cadastro
+  // (migration_072), numa transação só: com convite pendente para o e-mail,
+  // entra no escritório com o papel do convite (e o convite fica aceito);
+  // sem convite, cria a empresa (starter) e o master. Quem decide se há
+  // convite é o servidor — empresaNome só é usado quando não há.
+  // Chamar de novo com o cadastro já feito não cria nada.
+  async function completeOnboarding({ nome, empresaNome }) {
+    // A RPC exige auth.uid() não nulo, ou seja, o
     // cliente supabase-js precisa ter uma sessão ativa com o JWT do usuário
     // anexado ao header Authorization de toda requisição PostgREST.
     // getSession() só lê o estado local do cliente — isso não garante que o
@@ -155,41 +159,13 @@ export function AuthProvider({ children }) {
 
     const authUser = session.user
 
-    let empresaId = empresaIdConvite || null
-    let role = roleConvite || 'master'
-
-    if (!empresaId) {
-      // Gera o id no cliente e evita `.select()` no insert: a policy de
-      // SELECT de `empresas` depende de já existir um registro em
-      // `usuarios` (auth_empresa_id()), que só é criado no passo seguinte.
-      // Pedir a linha de volta (RETURNING) nesse momento esbarra nessa
-      // policy de leitura e falha com o mesmo erro de RLS do insert.
-      const novoEmpresaId = crypto.randomUUID()
-      const { error: empErr } = await supabase
-        .from('empresas')
-        .insert({ id: novoEmpresaId, nome: empresaNome })
-      if (empErr) {
-        console.error('[completeOnboarding] Erro ao criar empresa:', empErr)
-        return { error: empErr.message }
-      }
-      empresaId = novoEmpresaId
-      role = 'master' // quem cria a empresa é o master dela
-    }
-
-    const { error: userErr } = await supabase.from('usuarios').insert({
-      auth_id: authUser.id,
-      empresa_id: empresaId,
-      nome,
-      email: authUser.email,
-      role,
+    const { error: rpcErr } = await supabase.rpc('completar_cadastro', {
+      p_nome: nome,
+      p_escritorio: empresaNome || null,
     })
-    if (userErr) {
-      console.error('[completeOnboarding] Erro ao criar usuario:', userErr)
-      return { error: userErr.message }
-    }
-
-    if (conviteId) {
-      await supabase.from('convites').update({ status: 'aceito' }).eq('id', conviteId)
+    if (rpcErr) {
+      console.error('[completeOnboarding] Erro ao concluir o cadastro:', rpcErr)
+      return { error: rpcErr.message }
     }
 
     await hydrateUser(authUser)

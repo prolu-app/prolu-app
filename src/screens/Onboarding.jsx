@@ -70,12 +70,11 @@ export default function Onboarding({ initialUser }) {
     setBusy(true)
     setError('')
 
+    // o servidor (completar_cadastro) aplica o convite pendente, se houver;
+    // sem convite, cria o escritório com este nome
     const { error } = await completeOnboarding({
       nome: nome.trim(),
-      empresaNome: empresaNome.trim(),
-      conviteId: convite?.id,
-      empresaIdConvite: convite?.empresa_id,
-      roleConvite: convite?.role,
+      empresaNome: convite ? '' : empresaNome.trim(),
     })
 
     setBusy(false)
