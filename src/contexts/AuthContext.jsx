@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase, supabaseReady, URL_INICIAL } from '../services/supabaseClient.js'
 import { ehLinkRecuperacao, ROTA_REDEFINIR } from '../utils/rotasAuth.js'
+import { argsCompletarCadastro } from '../utils/cadastro.js'
 
 // Recuperação de senha pendente: o link do e-mail (type=recovery) abriu uma
 // sessão, mas a nova senha ainda não foi definida. Enquanto valer, o App só
@@ -193,7 +194,8 @@ export function AuthProvider({ children }) {
   // sem convite, cria a empresa (starter) e o master. Quem decide se há
   // convite é o servidor — empresaNome só é usado quando não há.
   // Chamar de novo com o cadastro já feito não cria nada.
-  async function completeOnboarding({ nome, empresaNome, whatsapp }) {
+  // aceiteNoPerfil: conta antiga aceitou os termos agora (migration_073)
+  async function completeOnboarding({ nome, empresaNome, whatsapp, aceiteNoPerfil = false }) {
     // A RPC exige auth.uid() não nulo, ou seja, o
     // cliente supabase-js precisa ter uma sessão ativa com o JWT do usuário
     // anexado ao header Authorization de toda requisição PostgREST.
@@ -222,11 +224,8 @@ export function AuthProvider({ children }) {
 
     const authUser = session.user
 
-    const { error: rpcErr } = await supabase.rpc('completar_cadastro', {
-      p_nome: nome,
-      p_escritorio: empresaNome || null,
-      p_whatsapp: whatsapp || null,
-    })
+    const { error: rpcErr } = await supabase.rpc('completar_cadastro',
+      argsCompletarCadastro({ nome, empresaNome, whatsapp, aceiteNoPerfil }))
     if (rpcErr) {
       console.error('[completeOnboarding] Erro ao concluir o cadastro:', rpcErr)
       return { error: rpcErr.message }

@@ -330,6 +330,8 @@ function PassoPerfil({ initialUser }) {
       nome: v.nome.trim(),
       empresaNome: convite ? '' : v.escritorio.trim(),
       whatsapp: campos.whatsapp ? v.whatsapp : undefined,
+      // aceite dado agora: o servidor grava a data de hoje (migration_073)
+      aceiteNoPerfil: !!campos.termos,
     })
     setBusy(false)
     if (error) setErroGeral('Não foi possível concluir o cadastro: ' + error)

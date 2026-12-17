@@ -105,3 +105,17 @@ export function camposDoPerfil({ metadata, comConvite }) {
     termos: meta.aceitou_termos !== true && meta.aceitou_termos !== 'true',
   }
 }
+
+// Argumentos de completar_cadastro (migration_072/073). p_aceite_no_perfil só
+// vai quando o aceite dos termos foi dado agora, no passo de perfil de uma
+// conta antiga (o servidor grava aceitou_termos_em = agora); no cadastro novo
+// fica de fora (vale a data de criação da conta).
+export function argsCompletarCadastro({ nome, empresaNome, whatsapp, aceiteNoPerfil = false }) {
+  const args = {
+    p_nome: nome,
+    p_escritorio: empresaNome || null,
+    p_whatsapp: whatsapp || null,
+  }
+  if (aceiteNoPerfil === true) args.p_aceite_no_perfil = true
+  return args
+}

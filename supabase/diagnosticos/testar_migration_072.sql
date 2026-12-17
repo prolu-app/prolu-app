@@ -10,6 +10,11 @@
 --   da transação, um gatilho que simula falha no meio do cadastro e tira a
 --   trava de papel de `convites` para forjar um convite prolu_admin.
 --   Não toca em escritório de cliente.
+--
+-- DEPOIS DA MIGRATION 073 este arquivo descreve o estado antigo: o bloco 1
+-- dá erro (completar_cadastro passou a ter 4 parâmetros) e os cenários
+-- "policy antiga …" falham de propósito (o INSERT direto foi fechado).
+-- Use diagnosticos/testar_migration_073.sql.
 -- ════════════════════════════════════════════════════════════════
 
 

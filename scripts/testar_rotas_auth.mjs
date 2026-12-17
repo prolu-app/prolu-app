@@ -222,7 +222,9 @@ const semComentarios = (arq) => ler(arq)
   confere('cadastro: botão "Criar conta" nunca desabilitado por campo faltando', /disabled=\{busy\}/.test(onb) && !/disabled=\{!/.test(onb) && textos.CADASTRO_TEXTOS.botao === 'Criar conta')
   confere('cadastro: signUp com options.data, sem emailRedirectTo', /options: \{ data: dados \}/.test(auth) && !/emailRedirectTo/.test(auth + onb))
   confere('cadastro: "Quase lá" sem remetente/assunto antigos', !/noreply@mail\.app\.supabase\.io|Confirm your email/.test(onb) && /caixa de spam/.test(onb) && /resendConfirmation\(email\)/.test(onb))
-  confere('perfil: grava metadados antes da RPC e passa p_whatsapp', /salvarDadosCadastro\(novos\)/.test(onb) && onb.indexOf('salvarDadosCadastro(novos)') < onb.indexOf('completeOnboarding({') && /p_whatsapp: whatsapp \|\| null/.test(auth))
+  confere('perfil: grava metadados antes da RPC e passa p_whatsapp', /salvarDadosCadastro\(novos\)/.test(onb) && onb.indexOf('salvarDadosCadastro(novos)') < onb.indexOf('completeOnboarding({') && auth.includes('argsCompletarCadastro({ nome, empresaNome, whatsapp, aceiteNoPerfil })'))
+  confere('perfil: aceite dado agora vai como p_aceite_no_perfil (migration_073)', onb.includes('aceiteNoPerfil: !!campos.termos,'))
+  confere('cadastro novo não passa aceiteNoPerfil', (onb.match(/aceiteNoPerfil/g) || []).length === 1)
   confere('telefone: o formulário público continua com prolu-form', /prefixo = 'prolu-form'/.test(telefone) && /prefixo: p = 'prolu-form'/.test(telefone))
   confere('telefone: o cadastro usa estilo próprio (cad-tel), sem prolu-form', /prefixo="cad-tel"/.test(onb) && !/prolu-form|--pf-/.test(css))
   confere('CSS do cadastro: duas colunas a partir de 900 px, celular em uma', /grid-template-columns: minmax\(0, 1fr\) minmax\(0, 440px\)/.test(css) && /@media \(max-width: 899px\)/.test(css))
@@ -257,6 +259,31 @@ const semComentarios = (arq) => ler(arq)
   confere('legal: a página renderiza listas', ler('src/screens/Legal.jsx').includes('<ul key={j}>{b.lista.map'))
   const telas = ['src/screens/Login.jsx', 'src/screens/Onboarding.jsx', 'src/screens/Legal.jsx'].map(semComentarios).join('\n')
   confere('telas: nenhum travessão em texto visível', !/[—–]/.test(telas))
+}
+
+// ── completar_cadastro e migration_073 ──
+{
+  const a = cad.argsCompletarCadastro
+  confere('RPC: cadastro novo sem p_aceite_no_perfil (app no ar e banco sem a 073 seguem iguais)',
+    igual(a({ nome: 'Ana', empresaNome: 'Estúdio', whatsapp: '+5543999998888' }), { p_nome: 'Ana', p_escritorio: 'Estúdio', p_whatsapp: '+5543999998888' }))
+  confere('RPC: convite sem escritório e sem WhatsApp → null', igual(a({ nome: 'Ana', empresaNome: '', whatsapp: undefined }), { p_nome: 'Ana', p_escritorio: null, p_whatsapp: null }))
+  confere('RPC: aceite no perfil → p_aceite_no_perfil true', a({ nome: 'Ana', empresaNome: 'E', aceiteNoPerfil: true }).p_aceite_no_perfil === true)
+  confere('RPC: aceiteNoPerfil false ou não booleano não vai', !('p_aceite_no_perfil' in a({ nome: 'Ana', aceiteNoPerfil: false })) && !('p_aceite_no_perfil' in a({ nome: 'Ana', aceiteNoPerfil: 'sim' })))
+  const m073 = ler('supabase/migration_073_fecha_inserts_cadastro.sql')
+  const slugMod = await importar('src/utils/slug.js')
+  const bloco = m073.slice(m073.indexOf('create or replace function slug_reservado'))
+  const lista = [...bloco.slice(bloco.indexOf('array['), bloco.indexOf('])')).matchAll(/'([a-z0-9-]+)'/g)].map(m => m[1])
+  confere('slug: lista do banco (073) igual à do app', igual([...lista].sort(), [...slugMod.SLUGS_RESERVADOS].sort()), { banco: lista.length, app: slugMod.SLUGS_RESERVADOS.length })
+  const m041 = ler('supabase/migration_041_minha_pagina.sql')
+  const b41 = m041.slice(m041.indexOf('create or replace function slug_reservado'))
+  const antigos = [...b41.slice(b41.indexOf('array['), b41.indexOf('])')).matchAll(/'([a-z0-9-]+)'/g)].map(m => m[1])
+  confere('slug: 073 mantém todos os da 041 e soma brand, recuperar-senha e redefinir-senha',
+    antigos.every(x => lista.includes(x)) && igual(lista.filter(x => !antigos.includes(x)).sort(), ['brand', 'recuperar-senha', 'redefinir-senha']))
+  confere('073: remove policies de INSERT por consulta a pg_policies', /from pg_policies[\s\S]*cmd = 'INSERT'/.test(m073) && m073.includes("execute format('drop policy %I on %I.%I'"))
+  confere('073: trava restritiva e revoke nas duas tabelas', (m073.match(/as restrictive\s+for insert to anon, authenticated\s+with check \(false\)/g) || []).length === 2
+    && m073.includes('revoke insert on empresas from anon, authenticated;') && m073.includes('revoke insert on usuarios from anon, authenticated;'))
+  confere('073: uma transação, termina recarregando o esquema', /^begin;$/m.test(m073) && /notify pgrst, 'reload schema';\s*commit;\s*$/.test(m073))
+  confere('073: não apaga empresa nem mexe em usuarios_protege', !/delete from empresas|drop trigger|usuarios_protege\(/i.test(m073.replace(/^--.*$/gm, '')))
 }
 
 console.log(falhas ? `\n${falhas} de ${total} testes FALHARAM` : `OK — ${total} testes passaram`)
