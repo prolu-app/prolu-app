@@ -2,7 +2,7 @@
 // matriz plano × recurso. O banco tem o espelho da matriz em
 // empresa_libera() (supabase/migration_045_planos_conta.sql): ao mudar o plano
 // mínimo de um recurso aqui, mudar lá também (versão atual da função:
-// supabase/migration_063_gestao_projetos_base.sql).
+// supabase/migration_074_metodo_prolu_starter.sql).
 //
 // Regra central: o PERFIL (role) decide o que aparece no menu; o PLANO nunca
 // esconde nada — só decide se o que está visível fica liberado ou vira
@@ -149,8 +149,12 @@ export const RECURSOS = {
     rotulo: 'Gestão de Projetos',
     beneficio: 'Projetos com etapas, tarefas, prazos e responsáveis para a equipe toda.',
   },
+  // Plano Prático, Cliente Ideal e Agente Prolu (menu Método Prolu). Desde a
+  // migration_074 o método inteiro é do Starter: nenhum plano vê bloqueio
+  // nesses itens. O id continua o mesmo porque as policies RESTRICTIVE de
+  // plano_tags, plano_acoes e icp_perfis (migration_045) usam este nome.
   ferramentas_mentoria: {
-    plano: 'mentoria',
+    plano: 'starter',
     rotulo: 'Ferramentas do método Prolu',
     beneficio: 'Plano Prático, Cliente Ideal e Agente Prolu: as ferramentas do método, com o acompanhamento da Prolu.',
   },
