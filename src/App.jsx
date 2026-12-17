@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { ehDominioCurto } from './utils/slug.js'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { decidirRotaAuth, ehRotaLegal, hashTemTokenAuth } from './utils/rotasAuth.js'
 import { useAuth } from './contexts/AuthContext.jsx'
 import { useToast } from './contexts/ToastContext.jsx'
 import FormularioPublico from './screens/FormularioPublico.jsx'
@@ -15,6 +16,7 @@ const AppLayout = lazy(() => import('./components/AppLayout.jsx'))
 const Login = lazy(() => import('./screens/Login.jsx'))
 const Onboarding = lazy(() => import('./screens/Onboarding.jsx'))
 const AceitarConvite = lazy(() => import('./screens/AceitarConvite.jsx'))
+const Legal = lazy(() => import('./screens/Legal.jsx'))
 const Inicio = lazy(() => import('./screens/Inicio.jsx'))
 const BaseConhecimento = lazy(() => import('./screens/BaseConhecimento.jsx'))
 const CRM = lazy(() => import('./screens/CRM.jsx'))
@@ -79,8 +81,17 @@ function RotaProtegida({ children, temAcesso }) {
 export default function App() {
   const { user, loading, isProluAdmin, impersonatedEmpresaId, viewAsUser, acesso } = useAuth()
   const { carregando: carregandoConta, contaAtiva } = useConta()
-  const [showOnboarding, setShowOnboarding] = useState(false)
   const location = useLocation()
+
+  // Link do e-mail (confirmação de cadastro, convite): o Supabase lê o token
+  // do hash ao iniciar. Enquanto isso, sem sessão não é motivo para mandar a
+  // pessoa a /entrar. Prazo curto: token vencido ou inválido não prende a tela.
+  const [tokenPendente, setTokenPendente] = useState(() => hashTemTokenAuth(window.location.hash))
+  useEffect(() => {
+    if (!tokenPendente) return
+    const t = setTimeout(() => setTokenPendente(false), 4000)
+    return () => clearTimeout(t)
+  }, [tokenPendente])
 
   // Fora do AppLayout e independente do estado de autenticação: o link do
   // e-mail de convite autentica a pessoa via Supabase Auth, mas ela ainda
@@ -103,6 +114,9 @@ export default function App() {
   }
 
   if (location.pathname === '/aceitar-convite') return <Suspense fallback={<Carregando />}><AceitarConvite /></Suspense>
+  // Termos e Privacidade: públicas com ou sem sessão (abrem em aba nova a
+  // partir do cadastro, inclusive do passo de perfil)
+  if (ehRotaLegal(location.pathname)) return <Suspense fallback={<Carregando />}><Legal /></Suspense>
   // Páginas públicas, sem login e fora do AppLayout:
   //   /e/:slugEscritorio                 → Minha Página (migration_041)
   //   /e/:slugEscritorio/:slugFormulario → formulário (Edge Function formulario-publico)
@@ -117,19 +131,25 @@ export default function App() {
     )
   }
 
-  if (loading || carregandoConta) return <Carregando />
-
-  // Usuário autenticado no Supabase Auth, mas ainda sem registro em `usuarios`
-  // (acabou de criar conta ou está confirmando e-mail).
-  if (user?.needsOnboarding) return <Suspense fallback={<Carregando />}><Onboarding initialUser={user} /></Suspense>
-
-  if (!user) {
-    return (
-      <Suspense fallback={<Carregando />}>
-        {showOnboarding ? <Onboarding /> : <Login onCreateAccount={() => setShowOnboarding(true)} />}
-      </Suspense>
-    )
-  }
+  // Sessão e URL → o que mostrar (utils/rotasAuth.js, testado em
+  // scripts/testar_rotas_auth.mjs):
+  //   carregando ou token do e-mail sendo lido → espera
+  //   logado sem registro em `usuarios` → passo de perfil em qualquer URL
+  //   sem sessão → /entrar e /cadastro; qualquer outra URL → /entrar?volta=
+  //   logado em /entrar ou /cadastro → ?volta= válido, senão /
+  const rota = decidirRotaAuth({
+    pathname: location.pathname,
+    search: location.search,
+    carregando: loading || carregandoConta,
+    usuario: user ? { needsOnboarding: !!user.needsOnboarding } : null,
+    tokenPendente,
+  })
+  if (rota.tipo === 'esperar') return <Carregando />
+  if (rota.tipo === 'redirecionar') return <Navigate to={rota.para} replace />
+  // key: o passo de perfil monta do zero (não herda o estado do formulário)
+  if (rota.tipo === 'perfil') return <Suspense fallback={<Carregando />}><Onboarding key="perfil" initialUser={user} /></Suspense>
+  if (rota.tipo === 'entrar') return <Suspense fallback={<Carregando />}><Login /></Suspense>
+  if (rota.tipo === 'cadastro') return <Suspense fallback={<Carregando />}><Onboarding key="cadastro" /></Suspense>
 
   // Conta suspensa/encerrando: tela cheia, nenhuma rota do app. O prolu_admin
   // nunca cai aqui (nem dentro de um escritório suspenso).

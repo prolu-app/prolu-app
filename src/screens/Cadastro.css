@@ -1,0 +1,292 @@
+/* /cadastro (Onboarding.jsx): painel de marca escuro + cartão do formulário.
+   Tudo sob .cad: o index.css carrega por último e vence empates de classe
+   (ex.: .btn-primary), então as regras aqui têm um nível a mais.
+   Espaçamentos em múltiplos de 4/8; campos e botões com 48 px de altura e
+   alvos de 44 px; fonte dos campos em 16 px (o iOS não dá zoom). */
+
+.cad {
+  --cad-erro: #b42318; /* vermelho com contraste para texto pequeno no branco */
+  --cad-foco: var(--green-ink);
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+/* ── duas colunas (passo do formulário) ── */
+.cad--duas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  gap: 48px;
+  max-width: 1040px;
+  margin: 0 auto;
+  align-items: center;
+}
+
+.cad-painel {
+  background: var(--ink);
+  color: var(--cream);
+  border-radius: var(--r-lg);
+  padding: 48px 40px;
+  min-width: 0;
+}
+.cad-painel .logo-sub { color: var(--ink-30); }
+.cad-logo { margin-bottom: 32px; }
+.cad-painel-titulo {
+  font-family: 'Abhaya Libre', serif;
+  font-weight: 600;
+  font-size: 40px;
+  line-height: 1.1;
+  letter-spacing: -0.5px;
+}
+.cad-painel-sub {
+  margin-top: 16px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink-30);
+  max-width: 44ch;
+}
+.cad-painel-resumo { display: none; }
+.cad-painel-lista-titulo {
+  margin-top: 40px;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--green);
+}
+.cad-beneficios { list-style: none; margin-top: 16px; display: flex; flex-direction: column; gap: 24px; }
+.cad-beneficio { display: flex; gap: 16px; align-items: flex-start; }
+.cad-beneficio-icone {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--green);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cad-beneficio-icone svg { width: 20px; height: 20px; stroke: var(--ink); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.cad-beneficio-titulo { display: block; font-size: 16px; font-weight: 600; color: var(--white); }
+.cad-beneficio-texto { display: block; margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--ink-30); }
+.cad-gratis {
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(243, 242, 237, 0.12);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--green);
+}
+
+/* ── cartão ── */
+.cad-cartao {
+  background: var(--white);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-float);
+  padding: 40px 36px;
+  width: 100%;
+  min-width: 0;
+}
+.cad-cartao--so { max-width: 440px; }
+.cad-cartao-titulo {
+  font-family: 'Abhaya Libre', serif;
+  font-weight: 600;
+  font-size: 26px;
+  letter-spacing: -0.3px;
+  margin-bottom: 24px;
+}
+.cad-cartao-titulo--grande { font-size: 30px; margin-bottom: 8px; }
+.cad-texto { color: var(--ink-60); font-size: 15px; line-height: 1.5; margin-bottom: 24px; overflow-wrap: anywhere; }
+.cad-info {
+  background: var(--green-soft);
+  color: var(--green-ink);
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 12px 16px;
+  border-radius: var(--r-sm);
+  margin-bottom: 16px;
+}
+
+/* ── campos ── */
+.cad-campo { margin-bottom: 16px; }
+.cad-rotulo { display: block; font-size: 14px; font-weight: 500; color: var(--ink-80); margin-bottom: 8px; }
+.cad .cad-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--cream);
+  font-size: 16px;
+  color: var(--ink);
+  outline: none;
+}
+.cad .cad-input:focus-visible { box-shadow: 0 0 0 2px var(--cad-foco); }
+.cad .cad-input[aria-invalid='true'] { box-shadow: 0 0 0 1.5px var(--cad-erro); }
+.cad .cad-input:disabled { opacity: 0.6; }
+.cad .pw-field input { padding-right: 52px; }
+.cad .pw-field .pw-toggle { width: 44px; height: 44px; right: 2px; border-radius: var(--r-sm); }
+.cad-apoio { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--ink-60); }
+.cad-erro-campo { margin-top: 8px; font-size: 13px; line-height: 1.4; color: var(--cad-erro); }
+
+.cad-termos { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 1.5; color: var(--ink-80); }
+.cad-termos label { padding: 10px 0; cursor: pointer; }
+.cad-termos a { color: var(--ink); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+.cad .cad-check {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin: 11px 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+.cad .cad-check[aria-invalid='true'] { outline: 2px solid var(--cad-erro); outline-offset: 2px; }
+
+.cad-erro {
+  background: var(--red-soft);
+  color: var(--cad-erro);
+  font-size: 14px;
+  padding: 12px 16px;
+  border-radius: var(--r-sm);
+  margin-bottom: 16px;
+}
+.cad .cad-btn { width: 100%; justify-content: center; min-height: 48px; margin-top: 8px; padding: 12px 24px; font-size: 15px; }
+.cad .cad-btn:disabled { opacity: 0.6; cursor: default; }
+
+.cad-rodape { margin-top: 16px; text-align: center; font-size: 14px; color: var(--ink-60); }
+.cad-rodape a,
+.cad-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+/* foco visível em tudo que é clicável */
+.cad a:focus-visible,
+.cad button:focus-visible,
+.cad .cad-check:focus-visible { outline: 2px solid var(--cad-foco); outline-offset: 2px; border-radius: var(--r-sm); }
+
+/* ── WhatsApp (FormTelefoneField com prefixo cad-tel) ── */
+.cad .cad-tel__telefone {
+  position: relative; /* a lista de países se posiciona pelo campo inteiro */
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: var(--r-sm);
+  background: var(--cream);
+  --PhoneInputCountryFlag-borderColor: rgba(18, 18, 16, 0.15);
+  --PhoneInputCountryFlag-height: 1.05em;
+}
+.cad .cad-tel__telefone:focus-within { box-shadow: 0 0 0 2px var(--cad-foco); }
+.cad .cad-tel__telefone--erro,
+.cad .cad-tel__telefone--erro:focus-within { box-shadow: 0 0 0 1.5px var(--cad-erro); }
+.cad .cad-tel__telefone .PhoneInputInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 0;
+  font-size: 16px;
+  color: var(--ink);
+}
+.cad .cad-tel__telefone .PhoneInputCountry.cad-tel__pais { margin: 0; position: static; align-self: stretch; }
+.cad-tel__pais-botao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 80px;
+  min-height: 44px;
+  height: 100%;
+  padding: 0 12px 0 0;
+  border: none;
+  border-right: 1px solid rgba(18, 18, 16, 0.12);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.cad-tel__pais-bandeira { display: inline-flex; align-items: center; flex-shrink: 0; min-width: 1.6em; }
+.cad-tel__pais-ddi { flex: 1; text-align: right; font-size: 14px; white-space: nowrap; color: var(--ink-60); font-variant-numeric: tabular-nums; }
+.cad-tel__pais-seta { width: 14px; height: 14px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.55; }
+.cad-tel__pais--aberto .cad-tel__pais-seta { transform: rotate(180deg); }
+.cad-tel__paises {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  background: var(--white);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-pop);
+}
+.cad .cad-tel__paises-busca {
+  margin: 0 0 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: none;
+  outline: none;
+  border-radius: 8px;
+  background: var(--cream);
+  font-size: 16px;
+  color: var(--ink);
+}
+.cad .cad-tel__paises-busca:focus-visible { box-shadow: 0 0 0 2px var(--cad-foco); }
+.cad-tel__paises-lista { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
+.cad-tel__paises-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.cad-tel__paises-item.ativo { background: var(--green-soft); }
+.cad-tel__paises-item.escolhido { font-weight: 600; }
+.cad-tel__paises-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cad-tel__paises-ddi { font-size: 13px; color: var(--ink-60); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cad-tel__paises-vazio { padding: 12px; font-size: 14px; color: var(--ink-60); }
+
+/* ── celular: painel vira um bloco curto em cima do formulário ── */
+@media (max-width: 899px) {
+  .cad { align-items: flex-start; padding: 16px; }
+  .cad--duas { grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 480px; }
+  .cad-painel { padding: 24px; }
+  .cad-logo { margin-bottom: 16px; }
+  .cad-painel-titulo { font-size: 28px; }
+  .cad-painel-sub,
+  .cad-painel-lista-titulo,
+  .cad-beneficios,
+  .cad-gratis { display: none; }
+  .cad-painel-resumo { display: block; margin-top: 8px; font-size: 14px; line-height: 1.5; color: var(--ink-30); }
+  .cad-cartao { padding: 28px 20px; }
+  .cad-cartao--so { margin-top: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad *, .cad *::before, .cad *::after { transition: none !important; animation: none !important; }
+  .cad .btn-primary:hover, .cad .btn-primary:active { transform: none; }
+}

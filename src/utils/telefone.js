@@ -46,3 +46,12 @@ export function telefoneParaSalvar(texto) {
   return s // não dá para afirmar o formato: guarda como digitado, sem perder nada
 }
 
+
+// WhatsApp do cadastro (E.164, ex.: +5543999998888). Mesma regra de
+// Configurações e da função completar_cadastro (migration_072,
+// cadastro_whatsapp_e164): Brasil = +55 e 10 ou 11 dígitos; outro país = 11 a
+// 15 dígitos.
+export function whatsappValido(e164) {
+  const s = typeof e164 === 'string' ? e164 : ''
+  return /^\+55\d{10,11}$/.test(s) || /^\+(?!55)\d{11,15}$/.test(s)
+}

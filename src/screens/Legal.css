@@ -1,0 +1,44 @@
+/* /termos e /privacidade (Legal.jsx): coluna de leitura de ~70 caracteres */
+.legal { position: relative; z-index: 1; min-height: 100vh; padding: 24px 24px 64px; }
+.legal-topo {
+  max-width: 70ch;
+  margin: 0 auto 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.legal-voltar {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+.legal-voltar:focus-visible { outline: 2px solid var(--green-ink); outline-offset: 2px; }
+.legal-texto { max-width: 70ch; margin: 0 auto; font-size: 16px; line-height: 1.7; color: var(--ink-80); }
+.legal-texto h1 {
+  font-family: 'Abhaya Libre', serif;
+  font-weight: 600;
+  font-size: 36px;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+  color: var(--ink);
+}
+.legal-meta { margin: 8px 0 32px; font-size: 13px; color: var(--ink-60); }
+.legal-texto h2 { margin: 32px 0 8px; font-size: 18px; font-weight: 600; color: var(--ink); }
+.legal-texto p + p,
+.legal-texto p + ul,
+.legal-texto ul + p { margin-top: 16px; }
+.legal-texto ul { padding-left: 24px; }
+.legal-texto li + li { margin-top: 8px; }
+.legal-texto { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .legal { padding: 16px 16px 48px; }
+  .legal-texto h1 { font-size: 30px; }
+}

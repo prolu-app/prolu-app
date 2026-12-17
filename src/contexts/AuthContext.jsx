@@ -73,6 +73,8 @@ export function AuthProvider({ children }) {
           empresaId: null,
           role: null,
           needsOnboarding: true,
+          // nome, whatsapp e aceite do /cadastro (passo de perfil)
+          metadata: authUser.user_metadata || {},
         })
         return
       }
@@ -94,6 +96,7 @@ export function AuthProvider({ children }) {
         empresaId: null,
         role: null,
         needsOnboarding: true,
+        metadata: authUser.user_metadata || {},
       })
     } finally {
       setLoading(false)
@@ -109,12 +112,25 @@ export function AuthProvider({ children }) {
   // Simples e isolado de propósito: só cria a conta no Supabase Auth. Não faz
   // nenhuma checagem de sessão nem toca em `empresas`/`usuarios` — isso é
   // responsabilidade exclusiva de completeOnboarding, chamada depois que a
-  // sessão já está confirmada.
-  async function signUp(email, password) {
+  // sessão já está confirmada. `dados` vai em options.data (nome, whatsapp,
+  // aceite dos termos, origem: utils/cadastro.js dadosDoSignUp). Sem
+  // emailRedirectTo: a confirmação volta na Site URL, como sempre.
+  async function signUp(email, password, dados) {
     if (!supabaseReady) { setUser(DEMO_USER); return { error: null, session: true } }
-    const { data, error } = await supabase.auth.signUp({ email, password })
+    const { data, error } = await supabase.auth.signUp(
+      dados ? { email, password, options: { data: dados } } : { email, password },
+    )
     if (error) console.error('[signUp] Erro ao criar conta:', error)
     return { error, user: data?.user, session: data?.session }
+  }
+
+  // Grava dados do cadastro nos metadados da conta (passo de perfil de quem
+  // se cadastrou antes do /cadastro novo: whatsapp e aceite dos termos), para
+  // completar_cadastro ler. Não mexe em mais nada.
+  async function salvarDadosCadastro(dados) {
+    if (!supabaseReady) return { error: null }
+    const { error } = await supabase.auth.updateUser({ data: dados })
+    return { error }
   }
 
   // Reenvia o e-mail de confirmação de cadastro (usuário pediu novo link).
@@ -130,7 +146,7 @@ export function AuthProvider({ children }) {
   // sem convite, cria a empresa (starter) e o master. Quem decide se há
   // convite é o servidor — empresaNome só é usado quando não há.
   // Chamar de novo com o cadastro já feito não cria nada.
-  async function completeOnboarding({ nome, empresaNome }) {
+  async function completeOnboarding({ nome, empresaNome, whatsapp }) {
     // A RPC exige auth.uid() não nulo, ou seja, o
     // cliente supabase-js precisa ter uma sessão ativa com o JWT do usuário
     // anexado ao header Authorization de toda requisição PostgREST.
@@ -162,6 +178,7 @@ export function AuthProvider({ children }) {
     const { error: rpcErr } = await supabase.rpc('completar_cadastro', {
       p_nome: nome,
       p_escritorio: empresaNome || null,
+      p_whatsapp: whatsapp || null,
     })
     if (rpcErr) {
       console.error('[completeOnboarding] Erro ao concluir o cadastro:', rpcErr)
@@ -266,7 +283,7 @@ export function AuthProvider({ children }) {
       user, loading, isMaster, isProluAdmin, isEmpresaMaster, isGestor, isGestorOuSuperior, acesso,
       impersonatedEmpresaId, impersonatedEmpresaNome, viewAsUser, activeEmpresaId,
       enterAsEmpresa, exitImpersonation, enterUserView, exitUserView,
-      signIn, signUp, signOut, completeOnboarding, findConvitePendente, resendConfirmation, refreshUser,
+      signIn, signUp, signOut, completeOnboarding, salvarDadosCadastro, findConvitePendente, resendConfirmation, refreshUser,
     }}>
       {children}
     </AuthContext.Provider>

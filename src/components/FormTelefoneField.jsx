@@ -23,7 +23,7 @@ const semAcento = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 // inline (embed/iframe): a lista flutua sobre a página, mas o campo ganha um
 // espaço embaixo do tamanho dela enquanto aberta — a página cresce e o iframe
 // acompanha (sem isso a lista seria cortada pela altura do iframe).
-function SeletorPais({ value, onChange, options, iconComponent: Bandeira, disabled, readOnly, inline, 'aria-label': rotulo }) {
+function SeletorPais({ value, onChange, options, iconComponent: Bandeira, disabled, readOnly, inline, prefixo: p = 'prolu-form', 'aria-label': rotulo }) {
   const [aberto, setAberto] = useState(false)
   const [busca, setBusca] = useState('')
   const [ativo, setAtivo] = useState(0)
@@ -72,7 +72,7 @@ function SeletorPais({ value, onChange, options, iconComponent: Bandeira, disabl
   // embed: reserva o espaço da lista no campo enquanto ela está aberta
   useEffect(() => {
     if (!aberto || !inline) return
-    const campo = raiz.current?.closest('.prolu-form__campo')
+    const campo = raiz.current?.closest(`.${p}__campo`)
     const h = caixa.current?.getBoundingClientRect().height || 0
     if (!campo || !h) return
     const antes = campo.style.paddingBottom
@@ -93,43 +93,43 @@ function SeletorPais({ value, onChange, options, iconComponent: Bandeira, disabl
   }
 
   return (
-    <div ref={raiz} className={`PhoneInputCountry prolu-form__pais${aberto ? ' prolu-form__pais--aberto' : ''}`}>
+    <div ref={raiz} className={`PhoneInputCountry ${p}__pais${aberto ? ` ${p}__pais--aberto` : ''}`}>
       <button
-        ref={botao} type="button" className="prolu-form__pais-botao" disabled={disabled || readOnly}
+        ref={botao} type="button" className={`${p}__pais-botao`} disabled={disabled || readOnly}
         aria-haspopup="listbox" aria-expanded={aberto} aria-controls={listaId}
         aria-label={`${rotulo || 'País do telefone'}: ${atual?.label || 'Internacional'} ${ddi(value)}`}
         onClick={() => (aberto ? fechar() : abrir())}
         onKeyDown={e => { if (!aberto && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); abrir() } }}
       >
-        <span className="prolu-form__pais-bandeira">{value && <Bandeira country={value} label={atual?.label || value} />}</span>
-        <span className="prolu-form__pais-ddi">{ddi(value)}</span>
-        <svg className="prolu-form__pais-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        <span className={`${p}__pais-bandeira`}>{value && <Bandeira country={value} label={atual?.label || value} />}</span>
+        <span className={`${p}__pais-ddi`}>{ddi(value)}</span>
+        <svg className={`${p}__pais-seta`} viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </button>
 
       {aberto && (
-        <div ref={caixa} className="prolu-form__paises">
+        <div ref={caixa} className={`${p}__paises`}>
           <input
-            ref={campoBusca} className="prolu-form__paises-busca" type="search" value={busca}
+            ref={campoBusca} className={`${p}__paises-busca`} type="search" value={busca}
             placeholder="Buscar país ou código" aria-label="Buscar país ou código"
             role="combobox" aria-expanded="true" aria-controls={listaId} aria-autocomplete="list"
             aria-activedescendant={filtrados[ativo] ? `${listaId}-${ativo}` : undefined}
             onChange={e => setBusca(e.target.value)} onKeyDown={teclado}
           />
-          <ul ref={lista} id={listaId} role="listbox" aria-label="Países" className="prolu-form__paises-lista">
-            {filtrados.length === 0 && <li className="prolu-form__paises-vazio">Nenhum país encontrado</li>}
+          <ul ref={lista} id={listaId} role="listbox" aria-label="Países" className={`${p}__paises-lista`}>
+            {filtrados.length === 0 && <li className={`${p}__paises-vazio`}>Nenhum país encontrado</li>}
             {filtrados.map((o, i) => {
               const escolhido = (o.value ?? null) === (value ?? null)
               return (
                 <li
                   key={o.value || 'ZZ'} id={`${listaId}-${i}`} data-i={i} role="option" aria-selected={escolhido}
-                  className={`prolu-form__paises-item${i === ativo ? ' ativo' : ''}${escolhido ? ' escolhido' : ''}`}
+                  className={`${p}__paises-item${i === ativo ? ' ativo' : ''}${escolhido ? ' escolhido' : ''}`}
                   onMouseDown={e => e.preventDefault()} // mantém o foco na busca
                   onMouseMove={() => { if (ativo !== i) setAtivo(i) }}
                   onClick={() => escolher(o)}
                 >
-                  <span className="prolu-form__pais-bandeira">{o.value && <Bandeira country={o.value} label={o.label} />}</span>
-                  <span className="prolu-form__paises-nome">{o.label}</span>
-                  <span className="prolu-form__paises-ddi">{ddi(o.value)}</span>
+                  <span className={`${p}__pais-bandeira`}>{o.value && <Bandeira country={o.value} label={o.label} />}</span>
+                  <span className={`${p}__paises-nome`}>{o.label}</span>
+                  <span className={`${p}__paises-ddi`}>{ddi(o.value)}</span>
                 </li>
               )
             })}
@@ -140,21 +140,26 @@ function SeletorPais({ value, onChange, options, iconComponent: Bandeira, disabl
   )
 }
 
-export default function FormTelefoneField({ id, valor, onChange, invalido, describedBy, obrigatorio, inputRef, inline }) {
+// prefixo: classes do campo (padrão prolu-form__*, do FormularioPublico.css).
+// O /cadastro usa 'cad-tel', com estilo próprio em Cadastro.css.
+// onBlur: validação ao sair do número.
+export default function FormTelefoneField({ id, valor, onChange, onBlur, invalido, describedBy, obrigatorio, inputRef, inline, prefixo = 'prolu-form' }) {
+  const p = prefixo
   return (
     <PhoneInput
       id={id}
       ref={inputRef}
-      className={`prolu-form__input prolu-form__telefone${invalido ? ' prolu-form__telefone--erro' : ''}`}
+      className={`${p}__input ${p}__telefone${invalido ? ` ${p}__telefone--erro` : ''}`}
       defaultCountry="BR"
       countryCallingCodeEditable={false}
       countrySelectComponent={SeletorPais}
-      countrySelectProps={{ 'aria-label': 'País do telefone', inline }}
+      countrySelectProps={{ 'aria-label': 'País do telefone', inline, prefixo: p }}
       flags={flags}
       labels={ptBR}
       countryOptionsOrder={['BR', '|', '...']}
       value={valor || undefined}
       onChange={v => onChange(v || '')}
+      onBlur={onBlur}
       aria-invalid={invalido}
       aria-describedby={describedBy}
       required={obrigatorio}

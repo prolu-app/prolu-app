@@ -48,3 +48,24 @@
 .login-switch { text-align: center; font-size: 13px; color: var(--ink-40); margin-top: 18px; }
 .login-switch a { color: var(--ink); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
 .login-info { background: var(--green-soft); color: var(--green-ink); font-size: 13px; padding: 10px 14px; border-radius: var(--r-sm); margin-bottom: 14px; line-height: 1.5; }
+
+/* ───────── /entrar (Login.jsx) ─────────
+   Campos com 48 px de altura (alvo de toque) e fonte 16 px (o iOS não dá
+   zoom ao focar). O botão do olho vira um alvo de 44 px. */
+.login-title + form { margin-top: 24px; }
+.login-card .login-input { min-height: 48px; font-size: 16px; }
+.login-field .pw-field .pw-toggle { width: 44px; height: 44px; right: 2px; border-radius: var(--r-sm); }
+.login-field .pw-field input { padding-right: 52px; }
+.login-card .login-btn { min-height: 48px; }
+.login-switch a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
+.login-card .modal-input:focus-visible { box-shadow: 0 0 0 2px var(--green-ink); }
+.login-card a:focus-visible,
+.login-card button:focus-visible { outline: 2px solid var(--green-ink); outline-offset: 2px; border-radius: var(--r-sm); }
+@media (max-width: 480px) {
+  .login-wrap { padding: 16px; align-items: flex-start; }
+  .login-card { padding: 32px 24px; margin-top: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-card *, .login-card *::before, .login-card *::after { transition: none !important; }
+  .login-card .btn-primary:hover, .login-card .btn-primary:active { transform: none; }
+}
