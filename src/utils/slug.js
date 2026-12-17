@@ -17,13 +17,17 @@ export function slugify(texto) {
 
 // Endereços que o escritório não pode usar. Criada quando a Minha Página
 // ficava na raiz do app (migration_041); a página foi para /e/<slug>, mas a
-// lista continua valendo no banco (slug_reservado()) — mantida igual aqui.
+// lista continua valendo no banco (slug_reservado()). 'recuperar-senha' e
+// 'redefinir-senha' (passo 4 do cadastro) e 'brand' (pasta public/brand dos
+// logos) ainda não estão no banco: o espelho
+// precisa de migration para recusar esses endereços também lá.
 export const SLUGS_RESERVADOS = [
   'admin', 'aceitar-convite', 'agente-prolu', 'api', 'app', 'assets', 'avisos',
-  'base-conhecimento', 'cadastro', 'cliente-ideal', 'clientes', 'configuracoes',
+  'base-conhecimento', 'brand', 'cadastro', 'cliente-ideal', 'clientes', 'configuracoes',
   'contato', 'crm', 'dashboard', 'embed', 'entrar', 'equipe', 'formularios',
   'indicadores', 'login', 'logout', 'minha-pagina', 'onboarding', 'plano-pratico',
-  'precificacao', 'privacidade', 'prolu', 'shadows', 'static', 'suporte',
+  'precificacao', 'privacidade', 'prolu', 'recuperar-senha', 'redefinir-senha',
+  'shadows', 'static', 'suporte',
   'termos', 'textures', 'www',
 ]
 export function slugReservado(s) { return SLUGS_RESERVADOS.includes((s || '').toLowerCase()) }

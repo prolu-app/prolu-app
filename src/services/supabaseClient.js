@@ -1,5 +1,14 @@
 import { createClient } from '@supabase/supabase-js'
 
+// Hash e query do endereço ANTES de o cliente do Supabase processá-los: com
+// detectSessionInUrl ele lê o token do e-mail (confirmação, convite,
+// recuperação de senha) e apaga o hash. O App precisa saber o que veio
+// (type=recovery, error=otp_expired…) mesmo depois disso: utils/rotasAuth.js
+// lerRetornoAuth. Fica só em memória; nada é gravado nem enviado.
+export const URL_INICIAL = typeof window !== 'undefined'
+  ? { pathname: window.location.pathname, search: window.location.search, hash: window.location.hash }
+  : { pathname: '/', search: '', hash: '' }
+
 // As variáveis vêm do .env (ver .env.example).
 // IMPORTANTE: usar a Legacy anon key (começa com "eyJ"), não a Publishable key nova.
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL

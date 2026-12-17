@@ -69,3 +69,31 @@
   .login-card *, .login-card *::before, .login-card *::after { transition: none !important; }
   .login-card .btn-primary:hover, .login-card .btn-primary:active { transform: none; }
 }
+
+/* "Esqueci a senha", /recuperar-senha e /redefinir-senha (mesmo cartão do /entrar) */
+.login-title + .login-sub { margin-bottom: 0; }
+.login-sub + form { margin-top: 24px; }
+.login-esqueci { display: flex; justify-content: flex-end; margin-top: 2px; }
+.login-esqueci a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px;
+  font-size: 13px; color: var(--ink-60); text-decoration: underline; text-underline-offset: 2px;
+}
+.login-esqueci a:hover { color: var(--ink); }
+.login-aviso {
+  background: var(--amber-soft, #fdf3e1); color: var(--ink);
+  border-left: 3px solid var(--amber, #c98a12);
+  font-size: 13px; line-height: 1.5; padding: 10px 14px; border-radius: var(--r-sm); margin: 20px 0 0;
+}
+.login-aviso + form { margin-top: 16px; }
+.login-card .login-campo-erro { color: #b42318; font-size: 13px; margin-top: 6px; line-height: 1.4; }
+.login-card .login-input[aria-invalid="true"] { border-color: #b42318; }
+.login-card .login-info { margin: 16px 0 0; }
+.login-card .login-error.login-error--solto { margin: 16px 0 0; }
+.login-card .login-btn.login-btn--link { display: flex; text-decoration: none; margin-top: 24px; }
+.login-esperando { margin-top: 24px; font-size: 14px; color: var(--ink-60); }
+.login-sair {
+  display: block; width: 100%; min-height: 44px; margin-top: 12px;
+  background: none; border: 0; font: inherit; font-size: 13px; color: var(--ink-60);
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.login-card .login-campo-dica { color: var(--ink-60); font-size: 13px; margin-top: 6px; line-height: 1.4; }

@@ -1,6 +1,7 @@
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useConta } from '../contexts/ContaContext.jsx'
 import { linkWhatsappComercial } from '../utils/planos.js'
+import Logo from '../components/Logo.jsx'
 import './Login.css'
 
 // Tela cheia para conta com status_conta != 'ativa' (suspensa ou encerrando).
@@ -16,8 +17,7 @@ export default function ContaSuspensa() {
     <div className="login-wrap">
       <div className="login-card">
         <div className="login-logo">
-          <div className="logo-mark"><span>prolu</span></div>
-          <div className="logo-sub">app</div>
+          <Logo variante="positivo" altura={64} />
         </div>
 
         <h1 className="login-title">Sua conta está suspensa.</h1>

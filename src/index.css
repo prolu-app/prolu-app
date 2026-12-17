@@ -103,7 +103,10 @@ input, textarea, button { font-family: inherit; }
 
 .serif { font-family: 'Abhaya Libre', serif; }
 
-/* Marca "prolu" em texto — usada fora do shell do app (login, onboarding, splash) */
+/* Logo oficial (src/components/Logo.jsx): sem especificidade, o CSS da tela vence */
+:where(img.prolu-logo) { display: block; }
+
+/* (antigo, sem uso desde o logo oficial) Marca "prolu" em texto — usada fora do shell do app (login, onboarding, splash) */
 .logo-mark {
   font-family: 'Abhaya Libre', serif;
   font-weight: 700; font-size: 27px;

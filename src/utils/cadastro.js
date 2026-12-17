@@ -33,6 +33,12 @@ export const validar = {
     if (String(v).length < SENHA_MIN) return `A senha precisa ter pelo menos ${SENHA_MIN} caracteres.`
     return ''
   },
+  // /redefinir-senha: repetir a nova senha (opcoes.senha = a primeira)
+  senhaRepetida(v, { senha } = {}) {
+    if (!v) return 'Repita a nova senha.'
+    if (v !== senha) return 'As senhas não são iguais.'
+    return ''
+  },
   whatsapp(v, { obrigatorio = true } = {}) {
     if (!v) return obrigatorio ? 'Informe seu WhatsApp.' : ''
     if (!whatsappValido(v)) return 'Confira o DDD e o número.'

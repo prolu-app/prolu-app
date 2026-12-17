@@ -34,3 +34,30 @@ export const CADASTRO_TEXTOS = {
   rodapePergunta: 'Já tem conta?',
   rodapeLink: 'Entrar',
 }
+
+// Senha: /recuperar-senha, /redefinir-senha e o aviso de link vencido no
+// /entrar. Sem travessão.
+export const SENHA_TEXTOS = {
+  esqueci: 'Esqueci a senha',
+  recuperarTitulo: 'Esqueci a senha',
+  recuperarSub: 'Informe o e-mail da sua conta. Vamos enviar um link para você criar uma nova senha.',
+  recuperarBotao: 'Enviar link',
+  recuperarEspera: (s) => `Enviar de novo em ${s} s`,
+  // sempre a mesma, exista a conta ou não
+  recuperarEnviado: 'Se esse e-mail tiver conta, enviamos um link para criar uma nova senha. Olhe também a caixa de spam.',
+  recuperarErro: 'Não foi possível enviar agora. Tente de novo em alguns minutos.',
+  voltarEntrar: 'Voltar para entrar',
+  redefinirTitulo: 'Crie uma nova senha',
+  redefinirSub: 'Escolha a nova senha da sua conta.',
+  redefinirBotao: 'Salvar nova senha',
+  redefinirSucesso: 'Senha alterada',
+  redefinirMesmaSenha: 'A nova senha precisa ser diferente da senha atual.',
+  redefinirFraca: 'Essa senha não foi aceita. Use uma senha mais longa, com letras e números.',
+  redefinirErro: 'Não foi possível salvar a nova senha. Tente de novo.',
+  redefinirSair: 'Sair sem alterar',
+  vencidoTitulo: 'Esse link venceu ou já foi usado',
+  vencidoTexto: 'Os links para criar uma nova senha valem por pouco tempo e só podem ser usados uma vez. Peça um novo link.',
+  vencidoBotao: 'Pedir novo link',
+  // aviso acima do formulário do /entrar
+  avisoLinkVencido: "Esse link venceu ou já foi usado. Se você acabou de criar a conta, tente entrar. Se não conseguir, use 'Esqueci a senha'.",
+}

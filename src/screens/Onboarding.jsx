@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useToast } from '../contexts/ToastContext.jsx'
 import { PasswordField } from '../components/PasswordField.jsx'
+import Logo from '../components/Logo.jsx'
 import { IconCRM, IconLayoutTemplate, IconVideo } from '../components/Icons.jsx'
 import { CADASTRO_TEXTOS as T } from '../content/cadastro.js'
 import { TERMOS_VERSAO } from '../content/legal.js'
@@ -23,11 +24,10 @@ const STEPS = { FORM: 'form', CHECK: 'check', PROFILE: 'profile' }
 const ICONES = { pagina: IconLayoutTemplate, crm: IconCRM, treino: IconVideo }
 
 // ── peças ──
-function Logo() {
+function MarcaCadastro({ variante = 'positivo' }) {
   return (
     <div className="cad-logo">
-      <div className="logo-mark"><span>prolu</span></div>
-      <div className="logo-sub">app</div>
+      <Logo variante={variante} altura={64} />
     </div>
   )
 }
@@ -35,7 +35,7 @@ function Logo() {
 function PainelMarca() {
   return (
     <section className="cad-painel" aria-labelledby="cad-titulo">
-      <Logo />
+      <MarcaCadastro variante="negativo" />
       <h1 id="cad-titulo" className="cad-painel-titulo">{T.titulo}</h1>
       <p className="cad-painel-sub">{T.subtitulo}</p>
       <p className="cad-painel-resumo">{T.resumoCelular}</p>
@@ -257,7 +257,7 @@ function PassoConfirmar({ email }) {
   return (
     <main className="cad">
       <div className="cad-cartao cad-cartao--so">
-        <Logo />
+        <MarcaCadastro />
         <h1 className="cad-cartao-titulo cad-cartao-titulo--grande">Quase lá.</h1>
         <p className="cad-texto">Enviamos um e-mail de confirmação para <strong>{email}</strong>. Clique no link do e-mail para ativar a sua conta.</p>
         <p className="cad-info">Se não encontrar, olhe também a caixa de spam.</p>
@@ -338,7 +338,7 @@ function PassoPerfil({ initialUser }) {
   return (
     <main className="cad">
       <div className="cad-cartao cad-cartao--so">
-        <Logo />
+        <MarcaCadastro />
         <h1 className="cad-cartao-titulo cad-cartao-titulo--grande">Só mais um passo.</h1>
 
         {convite === undefined ? (

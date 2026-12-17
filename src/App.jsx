@@ -1,12 +1,14 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { ehDominioCurto } from './utils/slug.js'
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
-import { decidirRotaAuth, ehRotaLegal, hashTemTokenAuth } from './utils/rotasAuth.js'
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { decidirRotaAuth, ehRotaLegal, hashTemTokenAuth, lerRetornoAuth, urlSemErro } from './utils/rotasAuth.js'
+import { URL_INICIAL } from './services/supabaseClient.js'
 import { useAuth } from './contexts/AuthContext.jsx'
 import { useToast } from './contexts/ToastContext.jsx'
 import FormularioPublico from './screens/FormularioPublico.jsx'
 import MinhaPaginaPublica from './screens/MinhaPaginaPublica.jsx'
 import BloqueioPlano from './components/BloqueioPlano.jsx'
+import Logo from './components/Logo.jsx'
 import { useConta } from './contexts/ContaContext.jsx'
 
 // Divisão de código (B0): as telas do app só baixam quando abertas, cada uma
@@ -17,6 +19,8 @@ const Login = lazy(() => import('./screens/Login.jsx'))
 const Onboarding = lazy(() => import('./screens/Onboarding.jsx'))
 const AceitarConvite = lazy(() => import('./screens/AceitarConvite.jsx'))
 const Legal = lazy(() => import('./screens/Legal.jsx'))
+const RecuperarSenha = lazy(() => import('./screens/RecuperarSenha.jsx'))
+const RedefinirSenha = lazy(() => import('./screens/RedefinirSenha.jsx'))
 const Inicio = lazy(() => import('./screens/Inicio.jsx'))
 const BaseConhecimento = lazy(() => import('./screens/BaseConhecimento.jsx'))
 const CRM = lazy(() => import('./screens/CRM.jsx'))
@@ -54,9 +58,7 @@ const ContaSuspensa = lazy(() => import('./screens/ContaSuspensa.jsx'))
 function Carregando() {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>
-      <div className="logo-mark" style={{ fontFamily: 'Abhaya Libre, serif', fontWeight: 700, fontSize: 32, position: 'relative', zIndex: 1 }}>
-        <span style={{ position: 'relative' }}>prolu</span>
-      </div>
+      <Logo variante="positivo" altura={72} style={{ position: 'relative', zIndex: 1 }} />
     </div>
   )
 }
@@ -79,19 +81,67 @@ function RotaProtegida({ children, temAcesso }) {
 }
 
 export default function App() {
-  const { user, loading, isProluAdmin, impersonatedEmpresaId, viewAsUser, acesso } = useAuth()
+  const { user, loading, recuperacao, isProluAdmin, impersonatedEmpresaId, viewAsUser, acesso } = useAuth()
   const { carregando: carregandoConta, contaAtiva } = useConta()
   const location = useLocation()
+  const navigate = useNavigate()
 
-  // Link do e-mail (confirmação de cadastro, convite): o Supabase lê o token
-  // do hash ao iniciar. Enquanto isso, sem sessão não é motivo para mandar a
-  // pessoa a /entrar. Prazo curto: token vencido ou inválido não prende a tela.
-  const [tokenPendente, setTokenPendente] = useState(() => hashTemTokenAuth(window.location.hash))
+  // Link do e-mail (confirmação de cadastro, convite, recuperação de senha):
+  // o Supabase lê o token do hash ao iniciar. Enquanto isso, sem sessão não é
+  // motivo para mandar a pessoa a /entrar. Prazo curto: token vencido ou
+  // inválido não prende a tela. URL_INICIAL: o endereço antes de o Supabase
+  // limpar o hash.
+  const [tokenPendente, setTokenPendente] = useState(() => hashTemTokenAuth(URL_INICIAL.hash))
   useEffect(() => {
     if (!tokenPendente) return
     const t = setTimeout(() => setTokenPendente(false), 4000)
     return () => clearTimeout(t)
   }, [tokenPendente])
+
+  // Link do e-mail vencido ou já usado (error=access_denied,
+  // error_code=otp_expired…): vale uma vez, na abertura. O /aceitar-convite
+  // segue com a lógica própria.
+  const [erroLink, setErroLink] = useState(() =>
+    !!lerRetornoAuth(URL_INICIAL.hash, URL_INICIAL.search).erro && URL_INICIAL.pathname !== '/aceitar-convite')
+  const [linkVencido] = useState(erroLink)
+
+  // Sessão e URL → o que mostrar (utils/rotasAuth.js, testado em
+  // scripts/testar_rotas_auth.mjs):
+  //   carregando ou token do e-mail sendo lido → espera
+  //   logado sem registro em `usuarios` → passo de perfil em qualquer URL
+  //   sem sessão → /entrar e /cadastro; qualquer outra URL → /entrar?volta=
+  //   logado em /entrar ou /cadastro → ?volta= válido, senão /
+  //   recuperação de senha pendente → só /redefinir-senha, nunca o app
+  //   link vencido → /entrar com aviso
+  // Calculada antes dos desvios abaixo (os hooks não podem vir depois deles);
+  // só vale fora deles (usaDecisao).
+  const usaDecisao = !ehDominioCurto() && location.pathname !== '/aceitar-convite'
+    && !ehRotaLegal(location.pathname) && !location.pathname.startsWith('/e/')
+  const rota = decidirRotaAuth({
+    pathname: location.pathname,
+    search: location.search,
+    carregando: loading || carregandoConta,
+    usuario: user ? { needsOnboarding: !!user.needsOnboarding } : null,
+    tokenPendente,
+    recuperacao,
+    erroLink,
+  })
+
+  // Lido o erro do link: tira as marcas do endereço (sem tocar em tokens) e
+  // passa o aviso ao /entrar pelo state da navegação. O redirecionamento
+  // (Navigate abaixo) já sai sem o erro; aqui só quando a tela não muda.
+  const tipoRota = rota.tipo
+  useEffect(() => {
+    if (!usaDecisao || !erroLink || tipoRota === 'esperar') return
+    setErroLink(false)
+    if (tipoRota === 'redirecionar') return
+    const limpa = urlSemErro(window.location)
+    const atual = `${window.location.pathname}${window.location.search}${window.location.hash}`
+    if (limpa !== atual || tipoRota === 'entrar') {
+      navigate(limpa, { replace: true, state: tipoRota === 'entrar' ? { aviso: rota.aviso } : null })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usaDecisao, erroLink, tipoRota])
 
   // Fora do AppLayout e independente do estado de autenticação: o link do
   // e-mail de convite autentica a pessoa via Supabase Auth, mas ela ainda
@@ -131,21 +181,11 @@ export default function App() {
     )
   }
 
-  // Sessão e URL → o que mostrar (utils/rotasAuth.js, testado em
-  // scripts/testar_rotas_auth.mjs):
-  //   carregando ou token do e-mail sendo lido → espera
-  //   logado sem registro em `usuarios` → passo de perfil em qualquer URL
-  //   sem sessão → /entrar e /cadastro; qualquer outra URL → /entrar?volta=
-  //   logado em /entrar ou /cadastro → ?volta= válido, senão /
-  const rota = decidirRotaAuth({
-    pathname: location.pathname,
-    search: location.search,
-    carregando: loading || carregandoConta,
-    usuario: user ? { needsOnboarding: !!user.needsOnboarding } : null,
-    tokenPendente,
-  })
   if (rota.tipo === 'esperar') return <Carregando />
-  if (rota.tipo === 'redirecionar') return <Navigate to={rota.para} replace />
+  if (rota.tipo === 'redirecionar') return <Navigate to={rota.para} replace state={rota.aviso ? { aviso: rota.aviso } : null} />
+  // nova senha: link de recuperação (em qualquer URL) ou /redefinir-senha
+  if (rota.tipo === 'redefinir') return <Suspense fallback={<Carregando />}><RedefinirSenha linkVencido={linkVencido} /></Suspense>
+  if (rota.tipo === 'recuperar') return <Suspense fallback={<Carregando />}><RecuperarSenha /></Suspense>
   // key: o passo de perfil monta do zero (não herda o estado do formulário)
   if (rota.tipo === 'perfil') return <Suspense fallback={<Carregando />}><Onboarding key="perfil" initialUser={user} /></Suspense>
   if (rota.tipo === 'entrar') return <Suspense fallback={<Carregando />}><Login /></Suspense>

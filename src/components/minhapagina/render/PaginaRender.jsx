@@ -16,6 +16,7 @@
 //   alturaTela px da tela da prévia (só no modo prévia)
 
 import { useEffect } from 'react'
+import Logo from '../../Logo.jsx'
 import { carregarFonteV2 } from '../../../utils/pagina/fontes.js'
 import { itemVisivel } from '../../../utils/pagina/modelo.js'
 import { fontesDoDoc, variaveisDeDesign } from '../../../utils/pagina/tema.js'
@@ -39,7 +40,7 @@ function Selo({ previa }) {
     <div className="pg-selo-wrap">
       <a className="pg-selo" href={URL_SELO} target="_blank" rel="noopener"
         {...(previa ? { tabIndex: -1, onClick: e => e.preventDefault() } : {})}>
-        <img src="/prolu_app_icon_logo.png" alt="" width="20" height="20" />
+        <Logo variante="icone" altura={20} decorativo />
         Feito com Prolu
       </a>
     </div>

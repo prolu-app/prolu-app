@@ -10,6 +10,7 @@ import {
 import { useConta } from '../contexts/ContaContext.jsx'
 import { planoMinimo, rotuloPlano } from '../utils/planos.js'
 import { PlanoTag } from './PlanoTag.jsx'
+import Logo from './Logo.jsx'
 import './AppLayout.css'
 
 // `access` referencia uma chave do objeto `acesso` (AuthContext) — o item só
@@ -160,7 +161,7 @@ export default function AppLayout() {
         <button className="burger" onClick={() => setOpen(true)} aria-label="Abrir menu">
           <IconBurger />
         </button>
-        <img src="/prolu_app_logo_pos.png" alt="Prolu App" className="mobile-logo" />
+        <Logo variante="positivo" altura={28} className="mobile-logo" />
       </header>
 
       <div className={`scrim${open ? ' show' : ''}`} onClick={close} />
@@ -169,7 +170,7 @@ export default function AppLayout() {
         {showAdminSidebar ? (
           <aside className={`sidebar${open ? ' open' : ''}`}>
             <div className="sidebar-header">
-              <img src="/prolu_app_logo_neg.png" alt="Prolu App" className="sidebar-logo" />
+              <Logo variante="negativo" altura={44} className="sidebar-logo" />
               <span className="sidebar-header-note">Admin</span>
               <button className="drawer-close" onClick={close} aria-label="Fechar menu">
                 <IconClose />
@@ -211,8 +212,8 @@ export default function AppLayout() {
         ) : (
           <aside className={`sidebar${open ? ' open' : ''}${collapsed ? ' collapsed' : ''}`}>
             <div className="sidebar-header">
-              <img src="/prolu_app_logo_neg.png" alt="Prolu App" className="sidebar-logo" />
-              <img src="/prolu_app_icon_logo.png" alt="Prolu" className="sidebar-icon-logo" />
+              <Logo variante="negativo" altura={44} className="sidebar-logo" />
+              <Logo variante="icone" altura={32} className="sidebar-icon-logo" />
               <button
                 className="sidebar-collapse-btn"
                 onClick={toggleCollapsed}

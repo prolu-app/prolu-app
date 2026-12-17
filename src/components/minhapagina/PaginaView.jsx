@@ -9,6 +9,7 @@
 // prévia, pelo plano da conta. Cores fixas, independentes do estilo da página.
 
 import { useEffect } from 'react'
+import Logo from '../Logo.jsx'
 import {
   carregarFonte, estiloDoBotao, estiloDoFundo, familiaDaFonte, imagemDoLink, raioDoCard, raioDoIcone,
 } from '../../utils/paginaConfig.js'
@@ -76,7 +77,7 @@ export default function PaginaView({ config, links, slugEscritorio, escritorio, 
           <div className="mp-selo-wrap">
             <a className="mp-selo" href={URL_SELO} target="_blank" rel="noopener"
               {...(previa ? { tabIndex: -1, onClick: e => e.preventDefault() } : {})}>
-              <img src="/prolu_app_icon_logo.png" alt="" width="20" height="20" />
+              <Logo variante="icone" altura={20} decorativo />
               Feito com Prolu
             </a>
           </div>

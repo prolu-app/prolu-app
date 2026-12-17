@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext.jsx'
 import { useToast } from '../contexts/ToastContext.jsx'
 import { supabase, supabaseReady } from '../services/supabaseClient.js'
 import { PasswordField } from '../components/PasswordField.jsx'
+import Logo from '../components/Logo.jsx'
 import './Login.css'
 
 const STEPS = { LOADING: 'loading', FORM: 'form', ERROR: 'error' }
@@ -86,8 +87,7 @@ export default function AceitarConvite() {
     <div className="login-wrap">
       <div className="login-card">
         <div className="login-logo">
-          <div className="logo-mark"><span>prolu</span></div>
-          <div className="logo-sub">app</div>
+          <Logo variante="positivo" altura={64} />
         </div>
 
         {step === STEPS.LOADING && (

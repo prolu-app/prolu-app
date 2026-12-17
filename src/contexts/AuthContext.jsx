@@ -1,5 +1,22 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { supabase, supabaseReady } from '../services/supabaseClient.js'
+import { supabase, supabaseReady, URL_INICIAL } from '../services/supabaseClient.js'
+import { ehLinkRecuperacao, ROTA_REDEFINIR } from '../utils/rotasAuth.js'
+
+// Recuperação de senha pendente: o link do e-mail (type=recovery) abriu uma
+// sessão, mas a nova senha ainda não foi definida. Enquanto valer, o App só
+// mostra /redefinir-senha (nunca o app). Fica no localStorage, como a própria
+// sessão: recarregar ou abrir outra aba não pula a troca de senha. Sai ao
+// trocar a senha, ao sair da conta ou quando não há mais sessão.
+const CHAVE_RECUPERACAO = 'prolu:recuperacao-senha'
+function lerMarcaRecuperacao() {
+  try { return window.localStorage.getItem(CHAVE_RECUPERACAO) === '1' } catch { return false }
+}
+function gravarMarcaRecuperacao(ativa) {
+  try {
+    if (ativa) window.localStorage.setItem(CHAVE_RECUPERACAO, '1')
+    else window.localStorage.removeItem(CHAVE_RECUPERACAO)
+  } catch { /* navegador sem localStorage: vale só o estado em memória */ }
+}
 
 const AuthContext = createContext(null)
 
@@ -31,6 +48,15 @@ export function AuthProvider({ children }) {
   const [impersonatedEmpresaId, setImpersonatedEmpresaId] = useState(null)
   const [impersonatedEmpresaNome, setImpersonatedEmpresaNome] = useState(null)
   const [viewAsUser, setViewAsUser] = useState(false)
+  const [recuperacao, setRecuperacao] = useState(() => {
+    if (!supabaseReady) return false
+    if (ehLinkRecuperacao(URL_INICIAL.hash, URL_INICIAL.search)) { gravarMarcaRecuperacao(true); return true }
+    return lerMarcaRecuperacao()
+  })
+  function marcarRecuperacao(ativa) {
+    gravarMarcaRecuperacao(ativa)
+    setRecuperacao(ativa)
+  }
 
   useEffect(() => {
     if (!supabaseReady) {
@@ -41,12 +67,14 @@ export function AuthProvider({ children }) {
 
     supabase.auth.getSession().then(({ data }) => {
       if (data?.session) hydrateUser(data.session.user)
-      else setLoading(false)
+      else { marcarRecuperacao(false); setLoading(false) }
     })
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      // link de recuperação: pede a nova senha antes de abrir o app
+      if (event === 'PASSWORD_RECOVERY') marcarRecuperacao(true)
       if (session?.user) hydrateUser(session.user)
-      else { setUser(null); setLoading(false) }
+      else { marcarRecuperacao(false); setUser(null); setLoading(false) }
     })
 
     return () => sub?.subscription?.unsubscribe?.()
@@ -134,6 +162,25 @@ export function AuthProvider({ children }) {
   }
 
   // Reenvia o e-mail de confirmação de cadastro (usuário pediu novo link).
+  // "Esqueci a senha". A resposta não diz se a conta existe; a tela mostra
+  // sempre a mesma frase. O e-mail não vai para o console.
+  async function enviarLinkRecuperacao(email) {
+    if (!supabaseReady) return { error: null }
+    const { error } = await supabase.auth.resetPasswordForEmail(String(email || '').trim(), {
+      redirectTo: `${window.location.origin}${ROTA_REDEFINIR}`,
+    })
+    return { error }
+  }
+
+  // /redefinir-senha: grava a nova senha da sessão de recuperação e encerra
+  // o estado de recuperação (o App passa a abrir normalmente)
+  async function definirNovaSenha(password) {
+    if (!supabaseReady) return { error: null }
+    const { error } = await supabase.auth.updateUser({ password })
+    if (!error) marcarRecuperacao(false)
+    return { error }
+  }
+
   async function resendConfirmation(email) {
     if (!supabaseReady) return { error: null }
     const { error } = await supabase.auth.resend({ type: 'signup', email })
@@ -210,6 +257,7 @@ export function AuthProvider({ children }) {
 
   async function signOut() {
     if (supabaseReady) await supabase.auth.signOut()
+    marcarRecuperacao(false)
     setUser(null)
     setImpersonatedEmpresaId(null)
     setImpersonatedEmpresaNome(null)
@@ -280,10 +328,11 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={{
-      user, loading, isMaster, isProluAdmin, isEmpresaMaster, isGestor, isGestorOuSuperior, acesso,
+      user, loading, recuperacao, isMaster, isProluAdmin, isEmpresaMaster, isGestor, isGestorOuSuperior, acesso,
       impersonatedEmpresaId, impersonatedEmpresaNome, viewAsUser, activeEmpresaId,
       enterAsEmpresa, exitImpersonation, enterUserView, exitUserView,
       signIn, signUp, signOut, completeOnboarding, salvarDadosCadastro, findConvitePendente, resendConfirmation, refreshUser,
+      enviarLinkRecuperacao, definirNovaSenha,
     }}>
       {children}
     </AuthContext.Provider>

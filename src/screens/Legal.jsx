@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { TERMOS, PRIVACIDADE } from '../content/legal.js'
+import Logo from '../components/Logo.jsx'
 import { normalizarCaminho } from '../utils/rotasAuth.js'
 import './Legal.css'
 
@@ -35,7 +36,7 @@ export default function Legal() {
   return (
     <div className="legal">
       <header className="legal-topo">
-        <div className="logo-mark"><span>prolu</span></div>
+        <Logo variante="positivo" altura={48} />
         <Link to="/" className="legal-voltar" onClick={voltar}>Voltar</Link>
       </header>
       <main className="legal-texto">
