@@ -1,0 +1,69 @@
+/* Cartão de ativação de um bônus do cadastro (migration_077). Mesma
+   linguagem do cartão de plano (BloqueioPlano), sem a tela ao fundo. */
+.ba-wrap {
+  min-height: 460px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 0;
+}
+
+.ba-card {
+  width: 100%;
+  max-width: 440px;
+  min-width: 0;
+  background: var(--white);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-pop);
+  padding: 30px 28px 26px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ba-selo {
+  display: inline-flex;
+  background: var(--green-soft);
+  color: var(--green-ink);
+  font-family: 'Montserrat', sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 5px 11px;
+  border-radius: 99px;
+}
+
+.ba-titulo {
+  font-family: 'Abhaya Libre', serif;
+  font-weight: 600;
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.4px;
+  margin: 14px 0 0;
+}
+
+.ba-bonus { margin: 14px 0 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+.ba-texto { margin: 6px 0 0; max-width: 340px; color: var(--ink-60); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+
+.ba-btn { margin-top: 22px; min-height: 44px; justify-content: center; }
+.ba-btn:focus-visible { outline: 2px solid var(--green-deep); outline-offset: 3px; }
+
+.ba-aviso {
+  margin: 20px 0 0;
+  padding: 10px 14px;
+  border-radius: var(--r-md, 10px);
+  background: var(--gray-soft);
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.ba-erro { margin: 12px 0 0; font-size: 13px; color: var(--red, #b42318); }
+
+@media (max-width: 860px) {
+  .ba-wrap { min-height: 0; padding: 8px 0; }
+  .ba-card { padding: 26px 20px 22px; }
+  .ba-titulo { font-size: 26px; }
+  .ba-btn { width: 100%; }
+}

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { supabase, supabaseReady } from '../services/supabaseClient.js'
 import { useAuth } from './AuthContext.jsx'
 import { planoLibera as planoLiberaRecurso } from '../utils/planos.js'
+import { BONUS_CHAVES, bonusDaConta, normalizarBonus } from '../utils/bonus.js'
 
 const ContaContext = createContext(null)
 
@@ -16,9 +17,15 @@ const ContaContext = createContext(null)
 // escritório, da linha de empresa_prolu30 daquele escritório (nunca forçado:
 // ele vê o que o escritório vê). Qualquer erro nessa leitura = false, sem
 // afetar o plano.
+//
+// bonusAtivos (migration_077): chaves dos bônus do cadastro ativados no
+// escritório. Vem de conta_atual().bonus_ativos; sem a coluna (front no ar
+// antes da 077) = lista vazia. Para o prolu_admin "dentro" de um escritório,
+// lido direto de empresa_bonus (ele vê o que o escritório vê). null quando a
+// conta não pôde ser lida: aí nada bloqueia por ativação.
 export function ContaProvider({ children }) {
   const { user, impersonatedEmpresaId } = useAuth()
-  const [conta, setConta] = useState(null) // { empresaId, nome, plano, statusConta, prolu30Ativo }
+  const [conta, setConta] = useState(null) // { empresaId, nome, plano, statusConta, prolu30Ativo, bonusAtivos }
   const [chaveCarregada, setChaveCarregada] = useState(null)
   const [versao, setVersao] = useState(0)
 
@@ -32,7 +39,7 @@ export function ContaProvider({ children }) {
   useEffect(() => {
     if (!temCadastro) { setConta(null); setChaveCarregada(null); return }
     if (!supabaseReady) {
-      setConta({ empresaId: null, nome: user.empresa, plano: 'consultoria', statusConta: 'ativa', prolu30Ativo: true })
+      setConta({ empresaId: null, nome: user.empresa, plano: 'consultoria', statusConta: 'ativa', prolu30Ativo: true, bonusAtivos: [...BONUS_CHAVES] })
       setChaveCarregada(chave)
       return
     }
@@ -44,12 +51,19 @@ export function ContaProvider({ children }) {
     const consultaProlu30 = impersonatedEmpresaId
       ? supabase.from('empresa_prolu30').select('ativo').eq('empresa_id', impersonatedEmpresaId).maybeSingle()
       : Promise.resolve(null)
-    Promise.all([consulta, consultaProlu30]).then(([{ data, error }, p30]) => {
+    const consultaBonus = impersonatedEmpresaId
+      ? supabase.from('empresa_bonus').select('bonus').eq('empresa_id', impersonatedEmpresaId)
+      : Promise.resolve(null)
+    Promise.all([consulta, consultaProlu30, consultaBonus]).then(([{ data, error }, p30, bon]) => {
       if (!vivo) return
       if (error) console.error('[conta] Erro ao carregar plano da conta:', error)
       if (p30?.error) console.error('[conta] Erro ao ler o Prolu 30:', p30.error)
+      if (bon?.error) console.error('[conta] Erro ao ler os bônus:', bon.error)
       const prolu30Ativo = impersonatedEmpresaId ? p30?.data?.ativo === true : data?.prolu30_ativo === true
-      setConta(data ? { empresaId: data.empresa_id, nome: data.nome, plano: data.plano, statusConta: data.status_conta, prolu30Ativo } : null)
+      const bonusAtivos = impersonatedEmpresaId
+        ? normalizarBonus((bon?.data || []).map((b) => b.bonus))
+        : bonusDaConta(data)
+      setConta(data ? { empresaId: data.empresa_id, nome: data.nome, plano: data.plano, statusConta: data.status_conta, prolu30Ativo, bonusAtivos } : null)
       setChaveCarregada(chave)
     })
     return () => { vivo = false }
@@ -65,6 +79,24 @@ export function ContaProvider({ children }) {
     [conta?.plano],
   )
 
+  // null = desconhecido (conta não lida): não bloqueia
+  const bonusAtivos = conta ? (conta.bonusAtivos || []) : null
+  const moduloAtivo = useCallback(
+    (chave) => (bonusAtivos === null ? true : bonusAtivos.includes(chave)),
+    [bonusAtivos],
+  )
+
+  // Ativa um bônus (só o master; o servidor confere) e atualiza na hora, sem
+  // recarregar a conta: a tela abre assim que a RPC responde.
+  const ativarBonus = useCallback(async (chave) => {
+    if (!supabaseReady) return { error: null }
+    const { data, error } = await supabase.rpc('ativar_bonus', { p_bonus: chave })
+    if (error) return { error }
+    const lista = normalizarBonus(data)
+    setConta((c) => (c ? { ...c, bonusAtivos: lista } : c))
+    return { error: null, ativos: lista }
+  }, [])
+
   const value = {
     conta,
     carregando,
@@ -73,6 +105,9 @@ export function ContaProvider({ children }) {
     contaAtiva: !conta || conta.statusConta === 'ativa',
     planoLibera,
     prolu30Ativo: conta?.prolu30Ativo === true,
+    bonusAtivos,
+    moduloAtivo,
+    ativarBonus,
     recarregar,
   }
 

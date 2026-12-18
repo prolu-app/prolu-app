@@ -143,3 +143,6 @@
 .gp-prolu30-estado { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .gp-prolu30-meta { font-size: 13px; color: var(--ink-60); }
 .gp-p30-ajuda { margin: 6px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-60); }
+/* Bônus do cadastro no detalhe do escritório (migration_077) */
+.gp-bonus-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.gp-bonus-item { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

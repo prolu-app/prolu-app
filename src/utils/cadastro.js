@@ -119,3 +119,13 @@ export function argsCompletarCadastro({ nome, empresaNome, whatsapp, aceiteNoPer
   if (aceiteNoPerfil === true) args.p_aceite_no_perfil = true
   return args
 }
+
+// Resposta de completar_cadastro (json): { empresa_id, usuario_id, role,
+// convite, ja_existia }. Só true/false contam; qualquer outra coisa vira null
+// (o app então não escolhe destino e segue o fluxo de sempre).
+export function resultadoCompletarCadastro(data) {
+  let d = data
+  if (typeof d === 'string') { try { d = JSON.parse(d) } catch { d = null } }
+  const bool = (v) => (v === true || v === false ? v : null)
+  return { convite: bool(d?.convite), jaExistia: bool(d?.ja_existia) }
+}

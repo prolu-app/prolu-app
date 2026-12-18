@@ -178,6 +178,12 @@
 /* item que o plano não libera: estrela verde (convite, não proibição); o item
    continua clicável e abre a vitrine. Cor em --cor-vitrine (index.css). */
 .nav-vitrine { display: inline-flex; flex-shrink: 0; margin-left: auto; color: var(--cor-vitrine); }
+/* marca "ativar": bônus do cadastro ainda não ativado (só o master vê) */
+.nav-ativar {
+  flex-shrink: 0; margin-left: auto;
+  font-family: 'Rubik', sans-serif; font-size: 10px; font-weight: 600; line-height: 1;
+  color: var(--green-ink); background: var(--green-soft); border-radius: 99px; padding: 3px 7px;
+}
 .nav-vitrine svg { width: 13px; height: 13px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linejoin: round; stroke-linecap: round; }
 /* chip "em breve" ao lado do título da seção Projetos */
 .nav-section-breve {
@@ -285,6 +291,7 @@
   .sidebar.collapsed .nav-item-label,
   .sidebar.collapsed .nav-soon-tag,
   .sidebar.collapsed .nav-vitrine { display: none; }
+  .sidebar.collapsed .nav-ativar { display: none; }
   .sidebar.collapsed .nav-item {
     width: 36px; height: 36px;
     justify-content: center;

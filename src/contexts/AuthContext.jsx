@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase, supabaseReady, URL_INICIAL } from '../services/supabaseClient.js'
 import { ehLinkRecuperacao, ROTA_REDEFINIR } from '../utils/rotasAuth.js'
-import { argsCompletarCadastro } from '../utils/cadastro.js'
+import { argsCompletarCadastro, resultadoCompletarCadastro } from '../utils/cadastro.js'
 
 // Recuperação de senha pendente: o link do e-mail (type=recovery) abriu uma
 // sessão, mas a nova senha ainda não foi definida. Enquanto valer, o App só
@@ -195,7 +195,11 @@ export function AuthProvider({ children }) {
   // convite é o servidor — empresaNome só é usado quando não há.
   // Chamar de novo com o cadastro já feito não cria nada.
   // aceiteNoPerfil: conta antiga aceitou os termos agora (migration_073)
-  async function completeOnboarding({ nome, empresaNome, whatsapp, aceiteNoPerfil = false }) {
+  // Devolve também convite e jaExistia da RPC. antesDeEntrar(resultado) roda
+  // logo depois da RPC e antes de recarregar o perfil: é a hora de escolher
+  // o destino (ex.: /boas-vindas para escritório novo, migration_077), antes
+  // de o app trocar a tela de perfil pelo app.
+  async function completeOnboarding({ nome, empresaNome, whatsapp, aceiteNoPerfil = false, antesDeEntrar }) {
     // A RPC exige auth.uid() não nulo, ou seja, o
     // cliente supabase-js precisa ter uma sessão ativa com o JWT do usuário
     // anexado ao header Authorization de toda requisição PostgREST.
@@ -224,15 +228,19 @@ export function AuthProvider({ children }) {
 
     const authUser = session.user
 
-    const { error: rpcErr } = await supabase.rpc('completar_cadastro',
+    const { data: rpcData, error: rpcErr } = await supabase.rpc('completar_cadastro',
       argsCompletarCadastro({ nome, empresaNome, whatsapp, aceiteNoPerfil }))
     if (rpcErr) {
       console.error('[completeOnboarding] Erro ao concluir o cadastro:', rpcErr)
       return { error: rpcErr.message }
     }
 
+    const resultado = resultadoCompletarCadastro(rpcData)
+    if (antesDeEntrar) {
+      try { antesDeEntrar(resultado) } catch (e) { console.error('[completeOnboarding] antesDeEntrar', e) }
+    }
     await hydrateUser(authUser)
-    return { error: null }
+    return { error: null, ...resultado }
   }
 
   // Recarrega os dados do perfil (tabela usuarios/empresas) sobre a sessão

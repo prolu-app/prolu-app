@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useToast } from '../contexts/ToastContext.jsx'
 import { PasswordField } from '../components/PasswordField.jsx'
@@ -9,6 +9,7 @@ import { CADASTRO_TEXTOS as T } from '../content/cadastro.js'
 import { TERMOS_VERSAO } from '../content/legal.js'
 import { validar, errosDe, dadosDoSignUp, camposDoPerfil } from '../utils/cadastro.js'
 import { ROTA_ENTRAR } from '../utils/rotasAuth.js'
+import { destinoPosPerfil } from '../utils/bonus.js'
 import './Cadastro.css'
 
 // O seletor de país (react-phone-number-input) só baixa quando o campo aparece
@@ -272,6 +273,7 @@ function PassoConfirmar({ email }) {
 
 function PassoPerfil({ initialUser }) {
   const { findConvitePendente, completeOnboarding, salvarDadosCadastro, signOut } = useAuth()
+  const navigate = useNavigate()
   const metadata = initialUser?.metadata || {}
   // undefined = buscando; null = sem convite
   const [convite, setConvite] = useState(undefined)
@@ -332,6 +334,12 @@ function PassoPerfil({ initialUser }) {
       whatsapp: campos.whatsapp ? v.whatsapp : undefined,
       // aceite dado agora: o servidor grava a data de hoje (migration_073)
       aceiteNoPerfil: !!campos.termos,
+      // escritório novo (sem convite, cadastro não existia) vai para as
+      // boas-vindas com os 3 bônus (migration_077); convite segue para o início
+      antesDeEntrar: (resultado) => {
+        const destino = destinoPosPerfil(resultado)
+        if (destino) navigate(destino, { replace: true })
+      },
     })
     setBusy(false)
     if (error) setErroGeral('Não foi possível concluir o cadastro: ' + error)

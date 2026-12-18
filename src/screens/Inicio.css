@@ -136,3 +136,31 @@
   .pulse-card { grid-template-columns: 1fr; }
   .announcement { flex-wrap: wrap; }
 }
+
+/* cartões da migration_077: bônus que faltam e Prolu 30 (entre as
+   boas-vindas e o resumo) */
+.ini-cartao {
+  display: flex; align-items: center; gap: 16px;
+  background: var(--white); border-radius: var(--r-lg); box-shadow: var(--shadow-rest);
+  padding: 18px 18px 18px 22px; margin-bottom: 14px; min-width: 0;
+}
+.ini-bonus { border-left: 4px solid var(--green); }
+.ini-p30 { background: var(--ink); color: var(--white); }
+.ini-cartao-texto { flex: 1; min-width: 0; }
+.ini-cartao-titulo { margin: 0; font-size: 15px; font-weight: 600; }
+.ini-cartao-sub { margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-60); }
+.ini-p30 .ini-cartao-sub { color: rgba(255, 255, 255, 0.7); }
+.ini-bonus-barra { margin-top: 10px; max-width: 260px; height: 6px; border-radius: 99px; background: var(--gray-soft); overflow: hidden; }
+.ini-bonus-cheia { height: 100%; background: var(--green); border-radius: 99px; }
+.ini-cartao-cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex-shrink: 0;
+  min-height: 44px; padding: 0 20px; border-radius: 99px;
+  background: var(--green); color: var(--ink); font-size: 13.5px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.ini-cartao-cta svg { width: 13px; height: 13px; stroke: var(--ink); stroke-width: 2.5; fill: none; }
+.ini-cartao-cta:focus-visible { outline: 2px solid var(--green-deep); outline-offset: 3px; }
+.ini-p30 + .agent-bar, .ini-bonus + .agent-bar { margin-top: 22px; }
+@media (max-width: 640px) {
+  .ini-cartao { flex-direction: column; align-items: stretch; padding: 18px; }
+  .ini-cartao-cta { width: 100%; white-space: normal; text-align: center; }
+}

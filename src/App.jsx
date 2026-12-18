@@ -8,6 +8,7 @@ import { useToast } from './contexts/ToastContext.jsx'
 import FormularioPublico from './screens/FormularioPublico.jsx'
 import MinhaPaginaPublica from './screens/MinhaPaginaPublica.jsx'
 import BloqueioPlano from './components/BloqueioPlano.jsx'
+import BloqueioAtivacao from './components/BloqueioAtivacao.jsx'
 import Logo from './components/Logo.jsx'
 import { useConta } from './contexts/ContaContext.jsx'
 
@@ -22,6 +23,7 @@ const Legal = lazy(() => import('./screens/Legal.jsx'))
 const RecuperarSenha = lazy(() => import('./screens/RecuperarSenha.jsx'))
 const RedefinirSenha = lazy(() => import('./screens/RedefinirSenha.jsx'))
 const Inicio = lazy(() => import('./screens/Inicio.jsx'))
+const BoasVindas = lazy(() => import('./screens/BoasVindas.jsx'))
 const BaseConhecimento = lazy(() => import('./screens/BaseConhecimento.jsx'))
 const CRM = lazy(() => import('./screens/CRM.jsx'))
 const Precificacao = lazy(() => import('./screens/Precificacao.jsx'))
@@ -206,18 +208,21 @@ export default function App() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={isAdminMode ? <Navigate to="/admin" replace /> : <Inicio />} />
-        <Route path="/base-conhecimento" element={<RotaProtegida temAcesso={acesso.baseConhecimento}><BaseConhecimento /></RotaProtegida>} />
-        <Route path="/crm" element={<RotaProtegida temAcesso={acesso.crm}><CRM /></RotaProtegida>} />
-        <Route path="/precificacao" element={<RotaProtegida temAcesso={acesso.precificacao}><Precificacao /></RotaProtegida>} />
-        <Route path="/precificacao/modelos" element={<RotaProtegida temAcesso={acesso.precificacao}><ModelosEtapas /></RotaProtegida>} />
-        <Route path="/precificacao/etiquetas" element={<RotaProtegida temAcesso={acesso.precificacao}><PrecificacaoEtiquetas /></RotaProtegida>} />
-        <Route path="/precificacao/valor-hora" element={<RotaProtegida temAcesso={acesso.precificacao}><ValorHora /></RotaProtegida>} />
-        <Route path="/precificacao/valor-hora/:id" element={<RotaProtegida temAcesso={acesso.precificacao}><ValorHora /></RotaProtegida>} />
-        <Route path="/precificacao/:id" element={<RotaProtegida temAcesso={acesso.precificacao}><PrecificacaoDetalhe /></RotaProtegida>} />
+        {/* Bônus do cadastro (migration_077): papel (RotaProtegida), depois plano
+            (BloqueioPlano, quando a rota tem), depois ativação (BloqueioAtivacao) */}
+        <Route path="/boas-vindas" element={<BoasVindas />} />
+        <Route path="/base-conhecimento" element={<RotaProtegida temAcesso={acesso.baseConhecimento}><BloqueioAtivacao bonus="treinamentos"><BaseConhecimento /></BloqueioAtivacao></RotaProtegida>} />
+        <Route path="/crm" element={<RotaProtegida temAcesso={acesso.crm}><BloqueioAtivacao bonus="crm_precificacao"><CRM /></BloqueioAtivacao></RotaProtegida>} />
+        <Route path="/precificacao" element={<RotaProtegida temAcesso={acesso.precificacao}><BloqueioAtivacao bonus="crm_precificacao"><Precificacao /></BloqueioAtivacao></RotaProtegida>} />
+        <Route path="/precificacao/modelos" element={<RotaProtegida temAcesso={acesso.precificacao}><BloqueioAtivacao bonus="crm_precificacao"><ModelosEtapas /></BloqueioAtivacao></RotaProtegida>} />
+        <Route path="/precificacao/etiquetas" element={<RotaProtegida temAcesso={acesso.precificacao}><BloqueioAtivacao bonus="crm_precificacao"><PrecificacaoEtiquetas /></BloqueioAtivacao></RotaProtegida>} />
+        <Route path="/precificacao/valor-hora" element={<RotaProtegida temAcesso={acesso.precificacao}><BloqueioAtivacao bonus="crm_precificacao"><ValorHora /></BloqueioAtivacao></RotaProtegida>} />
+        <Route path="/precificacao/valor-hora/:id" element={<RotaProtegida temAcesso={acesso.precificacao}><BloqueioAtivacao bonus="crm_precificacao"><ValorHora /></BloqueioAtivacao></RotaProtegida>} />
+        <Route path="/precificacao/:id" element={<RotaProtegida temAcesso={acesso.precificacao}><BloqueioAtivacao bonus="crm_precificacao"><PrecificacaoDetalhe /></BloqueioAtivacao></RotaProtegida>} />
         <Route path="/clientes" element={<RotaProtegida temAcesso={acesso.contatos}><Clientes /></RotaProtegida>} />
-        <Route path="/formularios" element={<RotaProtegida temAcesso={acesso.formularios}><Formularios /></RotaProtegida>} />
-        <Route path="/formularios/:id" element={<RotaProtegida temAcesso={acesso.formularios}><FormularioEditor /></RotaProtegida>} />
-        <Route path="/minha-pagina" element={<RotaProtegida temAcesso={acesso.minhaPagina}><MinhaPagina /></RotaProtegida>} />
+        <Route path="/formularios" element={<RotaProtegida temAcesso={acesso.formularios}><BloqueioAtivacao bonus="pagina_formulario"><Formularios /></BloqueioAtivacao></RotaProtegida>} />
+        <Route path="/formularios/:id" element={<RotaProtegida temAcesso={acesso.formularios}><BloqueioAtivacao bonus="pagina_formulario"><FormularioEditor /></BloqueioAtivacao></RotaProtegida>} />
+        <Route path="/minha-pagina" element={<RotaProtegida temAcesso={acesso.minhaPagina}><BloqueioAtivacao bonus="pagina_formulario"><MinhaPagina /></BloqueioAtivacao></RotaProtegida>} />
         <Route path="/dashboard" element={<RotaProtegida temAcesso={acesso.dashboard}><BloqueioPlano recurso="painel_comercial"><Dashboard /></BloqueioPlano></RotaProtegida>} />
         {/* Prolu 30: ativação por escritório (não é plano, sem BloqueioPlano); sem ativação, a tela mostra a apresentação */}
         <Route path="/prolu-30" element={<RotaProtegida temAcesso={acesso.prolu30}><Prolu30 /></RotaProtegida>} />

@@ -9,6 +9,8 @@ import {
 } from './Icons.jsx'
 import { useConta } from '../contexts/ContaContext.jsx'
 import { planoMinimo, rotuloPlano } from '../utils/planos.js'
+import { marcaAtivarNoMenu } from '../utils/bonus.js'
+import { MENU_ATIVAR } from '../content/boasvindas.js'
 import { PlanoTag } from './PlanoTag.jsx'
 import Logo from './Logo.jsx'
 import './AppLayout.css'
@@ -19,6 +21,9 @@ import './AppLayout.css'
 // esconde: sem o plano, o item mostra uma estrela verde e abre a vitrine.
 // Seção `emBreve`: seção inteira futura (chip ao lado do título). Item com
 // `soon`: futuro, visível mas desativado, com o chip "em breve" na linha.
+// `bonus` (src/utils/bonus.js, migration_077): bônus do cadastro ainda não
+// ativado ganha a marca "ativar" (só para o master; sem cadeado, que é do
+// plano) e continua clicável, levando ao cartão de ativação.
 // `ativo(caminho)`: regra própria de item ativo (ex.: Visão Geral também nas
 // páginas de um projeto, mas não em /projetos/tarefas).
 const NAV_SECTIONS = [
@@ -26,10 +31,10 @@ const NAV_SECTIONS = [
     key: 'comercial',
     label: 'Comercial',
     items: [
-      { to: '/crm', label: 'CRM', Icon: IconCRM, access: 'crm' },
-      { to: '/minha-pagina', label: 'Minha Página', Icon: IconLayoutTemplate, access: 'minhaPagina' },
-      { to: '/formularios', label: 'Formulários', Icon: IconFormulario, access: 'formularios' },
-      { to: '/precificacao', label: 'Precificação', Icon: IconMoney, access: 'precificacao' },
+      { to: '/crm', label: 'CRM', Icon: IconCRM, access: 'crm', bonus: 'crm_precificacao' },
+      { to: '/minha-pagina', label: 'Minha Página', Icon: IconLayoutTemplate, access: 'minhaPagina', bonus: 'pagina_formulario' },
+      { to: '/formularios', label: 'Formulários', Icon: IconFormulario, access: 'formularios', bonus: 'pagina_formulario' },
+      { to: '/precificacao', label: 'Precificação', Icon: IconMoney, access: 'precificacao', bonus: 'crm_precificacao' },
       { to: '/dashboard', label: 'Painel Comercial', Icon: IconDashboard, access: 'dashboard', recurso: 'painel_comercial' },
       { to: '/indicadores', label: 'Indicadores', Icon: IconIndicadores, access: 'indicadores', recurso: 'indicadores' },
     ],
@@ -50,7 +55,7 @@ const NAV_SECTIONS = [
     key: 'metodo',
     label: 'Método Prolu',
     items: [
-      { to: '/base-conhecimento', label: 'Base de Conhecimento', Icon: IconBase, access: 'baseConhecimento' },
+      { to: '/base-conhecimento', label: 'Base de Conhecimento', Icon: IconBase, access: 'baseConhecimento', bonus: 'treinamentos' },
       // Prolu 30 no lugar do Plano Prático (desativado): ativação por escritório, sem recurso de plano
       { to: '/prolu-30', label: 'Prolu 30', Icon: IconPlano, access: 'prolu30' },
       { to: '/cliente-ideal', label: 'Cliente Ideal', Icon: IconCliente, access: 'clienteIdeal', recurso: 'ferramentas_mentoria' },
@@ -108,7 +113,7 @@ export default function AppLayout() {
     impersonatedEmpresaId, impersonatedEmpresaNome, viewAsUser,
     enterUserView, exitImpersonation, exitUserView,
   } = useAuth()
-  const { plano, contaAtiva, planoLibera } = useConta()
+  const { plano, contaAtiva, planoLibera, bonusAtivos } = useConta()
   const location = useLocation()
   const navigate = useNavigate()
   const close = () => setOpen(false)
@@ -253,6 +258,7 @@ export default function AppLayout() {
                     {visibleItems.map((item) => {
                       const bloqueado = !item.soon && item.recurso && !planoLibera(item.recurso)
                       const dica = bloqueado ? `Disponível no plano ${rotuloPlano(planoMinimo(item.recurso))}` : null
+                      const ativar = !item.soon && marcaAtivarNoMenu({ bonus: item.bonus, ativos: bonusAtivos, role: user?.role })
                       return item.soon ? (
                         <span className="nav-item disabled" key={item.label} title={`${item.label} — em breve`} aria-disabled="true">
                           <item.Icon className="nav-icon" />
@@ -264,12 +270,13 @@ export default function AppLayout() {
                           key={item.to}
                           to={item.to}
                           end={item.end}
-                          title={dica ? `${item.label} — ${dica}` : item.label}
+                          title={dica ? `${item.label} — ${dica}` : ativar ? `${item.label}: ${MENU_ATIVAR.dica}` : item.label}
                           className={({ isActive }) => `nav-item${(item.ativo ? item.ativo(location.pathname) : isActive) ? ' active' : ''}`}
                           onClick={closeOnMobile}
                         >
                           <item.Icon className="nav-icon" />
                           <span className="nav-item-label">{item.label}</span>
+                          {ativar && <span className="nav-ativar" aria-label={MENU_ATIVAR.dica}>{MENU_ATIVAR.marca}</span>}
                           {bloqueado && (
                             <span className="nav-vitrine" aria-label={dica} role="img">
                               <IconSparkle aria-hidden="true" />

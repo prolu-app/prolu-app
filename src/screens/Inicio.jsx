@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useConta } from '../contexts/ContaContext.jsx'
 import { QUOTES, ANNOUNCEMENTS, FOLDERS, CRM_ROWS, PLANO_ACOES } from '../data/seed.js'
@@ -8,6 +8,8 @@ import { resumoFechamentos, fechamentosLocais, somarFechamentos } from '../servi
 import {
   IconBolt, IconAgente, IconArrowRight, IconCRM, IconBase, IconMoney, IconClose,
 } from '../components/Icons.jsx'
+import { INICIO_BONUS, INICIO_PROLU30 } from '../content/boasvindas.js'
+import { BONUS_CHAVES, contarAtivos, mostrarCartaoBonus, mostrarCartaoProlu30 } from '../utils/bonus.js'
 import './Inicio.css'
 
 const VINTE_QUATRO_H = 24 * 60 * 60 * 1000
@@ -58,7 +60,12 @@ function saudacao() {
 
 export default function Inicio() {
   const { user, activeEmpresaId, isEmpresaMaster, acesso } = useAuth()
-  const { prolu30Ativo } = useConta()
+  const { prolu30Ativo, plano, bonusAtivos } = useConta()
+  // cartões da migration_077: bônus que faltam (só master) e Prolu 30 (quem
+  // acessa /prolu-30, sem o Prolu 30 ativo, plano starter ou pro)
+  const cartaoBonus = mostrarCartaoBonus({ role: user?.role, ativos: bonusAtivos })
+  const nBonus = contarAtivos(bonusAtivos)
+  const cartaoProlu30 = mostrarCartaoProlu30({ acessoProlu30: acesso.prolu30, plano, prolu30Ativo })
   // Prolu 30 no lugar do Plano Prático (desativado): o resumo só mostra o
   // progresso quando o escritório tem o Prolu 30 ativo (migration_075)
   const mostraProlu30 = !!acesso.prolu30 && prolu30Ativo
@@ -268,6 +275,31 @@ export default function Inicio() {
           <span className="quote-author">— {quote.author}</span>
         </p>
       </div>
+
+      {/* bônus do cadastro que faltam ativar (só master; some com os 3 ativos) */}
+      {cartaoBonus && (
+        <section className="ini-cartao ini-bonus" aria-labelledby="ini-bonus-titulo">
+          <div className="ini-cartao-texto">
+            <h2 className="ini-cartao-titulo" id="ini-bonus-titulo">{INICIO_BONUS.titulo}</h2>
+            <p className="ini-cartao-sub">{INICIO_BONUS.texto(nBonus, BONUS_CHAVES.length)}</p>
+            <div className="ini-bonus-barra" aria-hidden="true">
+              <div className="ini-bonus-cheia" style={{ width: `${Math.round((nBonus / BONUS_CHAVES.length) * 100)}%` }} />
+            </div>
+          </div>
+          <Link className="ini-cartao-cta" to="/boas-vindas">{INICIO_BONUS.link}<IconArrowRight /></Link>
+        </section>
+      )}
+
+      {/* Prolu 30: leva à página de venda (/prolu-30), que já tem o WhatsApp */}
+      {cartaoProlu30 && (
+        <section className="ini-cartao ini-p30" aria-labelledby="ini-p30-titulo">
+          <div className="ini-cartao-texto">
+            <h2 className="ini-cartao-titulo" id="ini-p30-titulo">{INICIO_PROLU30.titulo}</h2>
+            <p className="ini-cartao-sub">{INICIO_PROLU30.texto}</p>
+          </div>
+          <Link className="ini-cartao-cta" to="/prolu-30">{INICIO_PROLU30.botao}<IconArrowRight /></Link>
+        </section>
+      )}
 
       {/* agente prolu — seção Ferramentas, fora do perfil comum */}
       {acesso.agenteProlu && (

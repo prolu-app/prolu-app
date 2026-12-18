@@ -6,6 +6,7 @@ import { OPCOES_PLANO } from './AdminEscritoriosGestao.jsx'
 import Select from '../../components/Select.jsx'
 import { PlanoTag, StatusTag } from '../../components/PlanoTag.jsx'
 import AdminProlu30Escritorio from './AdminProlu30Escritorio.jsx'
+import AdminBonusEscritorio from './AdminBonusEscritorio.jsx'
 
 const ROLE_LABEL = { master: 'Master', gestor: 'Gestor', comum: 'Colaborador', prolu_admin: 'Prolu' }
 const ROLE_PILL = { master: 'pill-dark', gestor: 'pill-blue', comum: 'pill-gray', prolu_admin: 'pill-dark' }
@@ -259,6 +260,9 @@ export default function AdminEscritorioDetalhe({ escritorio: e, periodOpts, peri
 
         {/* Prolu 30: ativação por escritório (migration_075), separada do plano */}
         <AdminProlu30Escritorio escritorio={e} />
+
+        {/* Bônus do cadastro: estado e "Ativar tudo" (migration_077) */}
+        <AdminBonusEscritorio escritorio={e} />
 
         <section className="gp-secao">
           <div className="gp-secao-head">
