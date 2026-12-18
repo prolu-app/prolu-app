@@ -10,7 +10,11 @@
 // componentes de verdade com React no servidor, via esbuild, que já vem com o
 // Vite); /boas-vindas só para escritório novo depois do perfil (convite não);
 // cartões "Seus bônus" e Prolu 30 no Início; front aguenta conta_atual sem a
-// coluna bonus_ativos; textos sem travessão.
+// coluna bonus_ativos; textos sem travessão. Tela /boas-vindas: destaque em
+// um cartão só ("Comece por aqui" no primeiro não ativado), celebração só na
+// passagem para 3 de 3, estado final direto ao abrir completo, animações
+// curtas só com transform/opacity e nada disso com prefers-reduced-motion.
+// Início sem o cartão do Agente Prolu (menu, rota e tela intactos).
 
 import fs from 'node:fs'
 import os from 'node:os'
@@ -32,6 +36,7 @@ function confere(nome, ok, detalhe) {
 }
 
 const b = await import(pathToFileURL(path.join(raiz, 'src/utils/bonus.js')).href)
+const bve = await import(pathToFileURL(path.join(raiz, 'src/utils/boasVindasEstado.js')).href)
 const c = await import(pathToFileURL(path.join(raiz, 'src/content/boasvindas.js')).href)
 const cad = await import(pathToFileURL(path.join(raiz, 'src/utils/cadastro.js')).href)
 const app = ler('src/App.jsx')
@@ -250,6 +255,67 @@ const TODOS = ['pagina_formulario', 'crm_precificacao', 'treinamentos']
   confere('077: não mexe no Prolu 30', !/(alter|drop|create|delete from|update|insert into|grant|revoke)\s+[^;\n]*\b(empresa_prolu30|prolu30_\w+|ativar_prolu30|desativar_prolu30|salvar_prolu30_vitrine)\b/i.test(sql))
 }
 
+// ── Início sem o cartão do Agente Prolu; menu, rota e tela intactos ──
+{
+  const ini = ler('src/screens/Inicio.jsx')
+  const css = ler('src/screens/Inicio.css')
+  confere('Início: sem o cartão do Agente Prolu (nem código nem CSS)', !/agent-bar|IconAgente|agente-prolu|Agente Prolu/i.test(ini) && !/agent-bar/.test(css))
+  confere('Agente Prolu: item de menu continua', /\{ to: '\/agente-prolu', label: 'Agente Prolu', Icon: IconAgente, access: 'agenteProlu', recurso: 'ferramentas_mentoria' \}/.test(menu))
+  confere('Agente Prolu: rota e tela continuam', app.includes('<Route path="/agente-prolu" element={<RotaProtegida temAcesso={acesso.agenteProlu}><BloqueioPlano recurso="ferramentas_mentoria"><AgentePrl /></BloqueioPlano></RotaProtegida>} />')
+    && fs.existsSync(path.join(raiz, 'src/screens/AgentePrl.jsx')))
+}
+
+// ── /boas-vindas: destaque, celebração e movimento ──
+{
+  const d = (ativos, podeAtivar = true) => bve.cartaoEmDestaque({ ativos, podeAtivar })
+  confere('destaque: primeiro não ativado, na ordem fixa', d([]) === 'pagina_formulario' && d(['pagina_formulario']) === 'crm_precificacao'
+    && d(['crm_precificacao']) === 'pagina_formulario' && d(['pagina_formulario', 'crm_precificacao']) === 'treinamentos')
+  confere('destaque: nenhum com os 3 ativos', d(TODOS) === null)
+  confere('destaque: nenhum para quem não ativa (gestor, comum, prolu_admin)', d([], false) === null)
+  confere('destaque: nenhum com a conta não lida', d(null) === null)
+  confere('celebração: só na passagem para 3 de 3', bve.celebrarTransicao(2, 3) && bve.celebrarTransicao(0, 3))
+  confere('celebração: não ao abrir com tudo ativo nem sem mudança', !bve.celebrarTransicao(null, 3) && !bve.celebrarTransicao(3, 3)
+    && !bve.celebrarTransicao(undefined, 3) && !bve.celebrarTransicao(1, 2))
+  confere('partículas: de 10 a 14', bve.PARTICULAS.length >= 10 && bve.PARTICULAS.length <= 14)
+
+  const jsx = ler('src/screens/BoasVindas.jsx')
+  confere('celebração: some com reduced-motion e dura uma vez (timer, sem loop)',
+    jsx.includes('if (!celebrarTransicao(anterior, n, total) || reduzMovimento()) return undefined')
+    && jsx.includes('setTimeout(() => setCelebrando(false), 1100)')
+    && jsx.includes("window.matchMedia?.('(prefers-reduced-motion: reduce)').matches"))
+  confere('celebração: o anterior começa no valor de quando a tela abriu', jsx.includes('const anteriorRef = useRef(bonusAtivos ? n : null)'))
+  confere('check desenhado só para o que foi ativado na visita', jsx.includes('<IconeCheck desenhar={recentes.includes(chave)} />'))
+  confere('o botão em destaque remonta quando o destaque muda (brilho roda de novo)', jsx.includes("key={emDestaque ? 'destaque' : 'normal'}"))
+
+  const css = ler('src/screens/BoasVindas.css')
+  const semCom = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  confere('CSS: nada infinito', !/infinite/.test(semCom))
+  confere('CSS: brilho 3 vezes (6 meias-voltas de 400 ms) e para', /animation: bv-pulso 400ms [^;]* 6 alternate;/.test(semCom))
+  confere('CSS: preenchimento do segmento 300 ms em transform', /\.bv-segmento-luz \{[^}]*transform: scaleX\(0\)[^}]*transition: transform 300ms/.test(semCom))
+  confere('CSS: check se desenha em 400 ms', /\.bv-check--desenhar path \{ animation: bv-traco 400ms/.test(semCom))
+  confere('CSS: cartão escurece em 250 ms por opacidade (#141414)', /\.bv-cartao::before \{[^}]*background: var\(--bv-escuro\);[^}]*transition: opacity 250ms/.test(semCom)
+    && /--bv-escuro: #141414/.test(semCom) && /--bv-lime: #CBE921/.test(semCom))
+  confere('CSS: partículas duram 1 s', /animation: bv-explode 1s/.test(semCom))
+  // duração = o primeiro tempo de cada transition/animation (os seguintes são atrasos)
+  const tempos = [...semCom.matchAll(/\b(?:transition|animation): ([^;]+);/g)].map((m) => m[1]).filter((v) => !v.startsWith('bv-explode') && v !== 'none')
+    .map((v) => Number((v.match(/(\d+)ms/) || [])[1]))
+  confere('CSS: transições e animações de 150 a 400 ms (fora as partículas)', tempos.length > 0 && tempos.every((v) => v >= 150 && v <= 400), tempos)
+  const keyframes = [...semCom.matchAll(/@keyframes ([\w-]+) \{([\s\S]*?)\n\}/g)]
+  const props = (corpo) => [...corpo.matchAll(/([a-z-]+):/g)].map((m) => m[1])
+  confere('CSS: keyframes só com transform e opacity (o traço do check é a exceção pedida)',
+    keyframes.length >= 4 && keyframes.every(([, nome, corpo]) => props(corpo).every((p) => p === 'transform' || p === 'opacity' || (nome === 'bv-traco' && p === 'stroke-dashoffset'))),
+    keyframes.map(([, nome, corpo]) => [nome, props(corpo)]))
+  const rm = (semCom.match(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/) || [])[1] || ''
+  confere('reduced-motion: sem pulso, sem partículas, sem traço, sem preenchimento animado',
+    /\.bv-ativar--pulso::after \{ animation: none/.test(rm) && /\.bv-particulas \{ display: none; \}/.test(rm)
+    && /\.bv-check--desenhar path \{ animation: none; \}/.test(rm) && /\.bv-segmento-luz \{ transition: none; \}/.test(rm))
+  confere('textos novos do hero', c.BOAS_VINDAS.titulo === 'Seus 3 bônus estão prontos para ativar.'
+    && c.BOAS_VINDAS.subtitulo === 'Ative cada um com um clique e comece a usar.'
+    && c.BOAS_VINDAS.tituloFinal === 'Tudo ativado. Seu escritório está pronto para usar.'
+    && c.BOAS_VINDAS.comece === 'Comece por aqui' && c.BOAS_VINDAS.contador(0, 3) === '0/3')
+  confere('src/utils/boasVindasEstado.js: sem travessão fora de comentários', !/[—–]/.test(semComentarios(ler('src/utils/boasVindasEstado.js'))))
+}
+
 // ── render de verdade (React no servidor) ──
 const esbuild = await import('esbuild')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'boasvindas-'))
@@ -327,13 +393,44 @@ try {
   const bv3 = html(React.createElement(t.BoasVindas), { role: 'master', ativos: TODOS })
   confere('boas-vindas: 3 de 3, nenhum botão Ativar, início disponível', bv3.includes('3 de 3 ativados') && !bv3.includes('>Ativar</button>')
     && bv3.includes('Ir para o início'))
+  const conta = (h, re) => (h.match(re) || []).length
+  confere('boas-vindas: contador "0/3" e o texto acessível', bv0.includes('>0/3<') && bv0.includes('aria-valuetext="0 de 3 ativados"') && bv0.includes('class="bv-sr"'))
+  confere('boas-vindas: 3 segmentos, nenhum cheio em 0 de 3', conta(bv0, /class="bv-segmento"/g) === 3 && conta(bv0, /bv-segmento--cheio/g) === 0)
+  confere('boas-vindas: título e subtítulo do hero', bv0.includes(c.BOAS_VINDAS.titulo) && bv0.includes(c.BOAS_VINDAS.subtitulo))
+  confere('destaque: um cartão só, o primeiro, com "Comece por aqui" e o brilho',
+    conta(bv0, /bv-cartao--destaque/g) === 1 && conta(bv0, /Comece por aqui/g) === 1 && conta(bv0, /bv-ativar--pulso/g) === 1
+    && bv0.indexOf('bv-cartao--destaque') < bv0.indexOf(c.BONUS.pagina_formulario.titulo)
+    && bv0.indexOf('Comece por aqui') < bv0.indexOf(c.BONUS.crm_precificacao.titulo))
+  confere('destaque: passa para o próximo não ativado', bv1.indexOf('bv-cartao--destaque') > -1 && conta(bv1, /bv-cartao--destaque/g) === 1
+    && bv1.indexOf('Comece por aqui') < bv1.indexOf(c.BONUS.pagina_formulario.titulo)
+    && conta(bv1, /bv-segmento--cheio/g) === 1 && bv1.includes('>1/3<'))
+  const bv2 = html(React.createElement(t.BoasVindas), { role: 'master', ativos: ['pagina_formulario', 'crm_precificacao'] })
+  confere('destaque: no terceiro quando os 2 primeiros estão ativos', conta(bv2, /bv-cartao--destaque/g) === 1
+    && bv2.indexOf('Comece por aqui') > bv2.indexOf(c.BONUS.crm_precificacao.titulo))
+  confere('cartão ativado: estilo escuro com o check, sem desenhar ao abrir', conta(bv1, /bv-cartao--ativo/g) === 1 && bv1.includes('class="bv-check"')
+    && !bv1.includes('bv-check--desenhar'))
+  confere('abrir com tudo ativo: estado final direto, sem animação', bv3.includes(c.BOAS_VINDAS.tituloFinal) && !bv3.includes(c.BOAS_VINDAS.subtitulo)
+    && !bv3.includes('bv-particula') && !bv3.includes('bv-check--desenhar') && !bv3.includes('bv-ativar--pulso')
+    && !bv3.includes('bv-cartao--destaque') && conta(bv3, /bv-segmento--cheio/g) === 3 && bv3.includes('>3/3<'))
+  confere('"Ir para o início" vira o botão lime só com 3 de 3', /<a class="btn-primary bv-inicio bv-inicio--principal" href="\/">/.test(bv3)
+    && /<a class="bv-inicio" href="\/">/.test(bv0) && /<a class="bv-inicio" href="\/">/.test(bv2))
+  confere('antes do 3 de 3: título normal e sem partículas', !bv2.includes(c.BOAS_VINDAS.tituloFinal) && !bv2.includes('bv-particula'))
   for (const role of ['gestor', 'comum']) {
     const h = html(React.createElement(t.BoasVindas), { role, ativos: ['treinamentos'] })
+    confere(`destaque: ${role} sem destaque, sem "Comece por aqui"`, !h.includes('bv-cartao--destaque') && !h.includes('Comece por aqui'))
     confere(`boas-vindas: ${role} vê o estado e o pedido, sem botão`, !h.includes('<button') && h.includes(c.BOAS_VINDAS.pedir)
       && h.includes('1 de 3 ativados') && h.includes('>Ativado<'))
   }
   const bvA = html(React.createElement(t.BoasVindas), { role: 'prolu_admin', ativos: [] })
-  confere('boas-vindas: prolu_admin sem botão, com o caminho do Admin', !bvA.includes('<button') && bvA.includes(c.BOAS_VINDAS.admin))
+  confere('boas-vindas: prolu_admin sem botão, com o caminho do Admin', !bvA.includes('<button') && bvA.includes(c.BOAS_VINDAS.admin)
+    && !bvA.includes('bv-cartao--destaque'))
+  // (a citação sorteada do Início pode ter "Agente Prolu" como autor: o que
+  // não pode aparecer é o cartão, com o link e a chamada dele)
+  for (let i = 0; i < 12; i++) {
+    const h = html(React.createElement(t.Inicio), { role: 'master', ativos: TODOS })
+    if (/agent-bar|href="\/agente-prolu"|Sua IA particular|Conversar/.test(h)) { confere('Início renderizado sem o cartão do Agente Prolu', false); break }
+    if (i === 11) confere('Início renderizado sem o cartão do Agente Prolu (12 sorteios de citação)', true)
+  }
   confere('boas-vindas: "Abrir" respeita o papel (sem acesso, sem link)',
     !html(React.createElement(t.BoasVindas), { role: 'gestor', ativos: TODOS, acesso: { crm: false, minhaPagina: false } }).includes('href="/crm"'))
 

@@ -40,9 +40,13 @@ export const MENU_ATIVAR = {
 
 export const BOAS_VINDAS = {
   selo: 'Boas-vindas',
-  titulo: 'Seu escritório já está no Prolu.',
-  subtitulo: 'O cadastro vem com 3 bônus. Ative cada um com um clique e comece a usar.',
+  titulo: 'Seus 3 bônus estão prontos para ativar.',
+  subtitulo: 'Ative cada um com um clique e comece a usar.',
+  // com os 3 ativos (na hora da celebração ou ao abrir a tela já completa)
+  tituloFinal: 'Tudo ativado. Seu escritório está pronto para usar.',
+  contador: (n, total) => `${n}/${total}`,
   progresso: (n, total) => `${n} de ${total} ativados`,
+  comece: 'Comece por aqui',
   ativar: 'Ativar',
   ativando: 'Ativando…',
   ativado: 'Ativado',

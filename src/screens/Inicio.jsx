@@ -6,7 +6,7 @@ import { QUOTES, ANNOUNCEMENTS, FOLDERS, CRM_ROWS, PLANO_ACOES } from '../data/s
 import { supabase, supabaseReady, fetchAllRows } from '../services/supabaseClient.js'
 import { resumoFechamentos, fechamentosLocais, somarFechamentos } from '../services/fechamentos.js'
 import {
-  IconBolt, IconAgente, IconArrowRight, IconCRM, IconBase, IconMoney, IconClose,
+  IconBolt, IconArrowRight, IconCRM, IconBase, IconMoney, IconClose,
 } from '../components/Icons.jsx'
 import { INICIO_BONUS, INICIO_PROLU30 } from '../content/boasvindas.js'
 import { BONUS_CHAVES, contarAtivos, mostrarCartaoBonus, mostrarCartaoProlu30 } from '../utils/bonus.js'
@@ -299,21 +299,6 @@ export default function Inicio() {
           </div>
           <Link className="ini-cartao-cta" to="/prolu-30">{INICIO_PROLU30.botao}<IconArrowRight /></Link>
         </section>
-      )}
-
-      {/* agente prolu — seção Ferramentas, fora do perfil comum */}
-      {acesso.agenteProlu && (
-      <div className="agent-bar" onClick={() => navigate('/agente-prolu')}>
-        <div className="agent-bar-icon"><IconAgente /></div>
-        <div className="agent-bar-text">
-          <div className="agent-bar-title">Agente Prolu</div>
-          <div className="agent-bar-sub">Sua IA particular para vender, atender e organizar o escritório</div>
-        </div>
-        <div className="agent-bar-cta">
-          Conversar
-          <IconArrowRight />
-        </div>
-      </div>
       )}
 
       {/* resumo: Faturamento YTD é dado comercial (só master/prolu_admin);
