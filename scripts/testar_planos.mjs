@@ -4,10 +4,10 @@
 //
 //   node scripts/testar_planos.mjs
 //
-// Confere: o Método Prolu (Plano Prático, Cliente Ideal, Agente Prolu e Base
-// de Conhecimento) é do Starter; todos os outros recursos ficam com o plano
-// mínimo de antes; o CASE de empresa_libera() na migration_074 é igual a
-// RECURSOS; o comparativo de /planos mostra o método no Starter; menu e rotas
+// Confere: o Método Prolu (Cliente Ideal, Agente Prolu e Base de
+// Conhecimento; o Plano Prático foi desativado na migration_075) é do
+// Starter; todos os outros recursos ficam com o plano mínimo de antes; o
+// CASE de empresa_libera() na migration_074 é igual a RECURSOS; o comparativo de /planos mostra o método no Starter; menu e rotas
 // continuam com a mesma regra de papel.
 
 import fs from 'node:fs'
@@ -75,12 +75,14 @@ const METODO = ['ferramentas_mentoria', 'base_conhecimento']
 {
   const metodo = pl.COMPARATIVO.find(g => g.grupo === 'Método Prolu')
   const linha = (rotulo) => metodo?.itens.find(i => i.rotulo === rotulo)
-  for (const r of ['Base de Conhecimento', 'Plano Prático', 'Cliente Ideal', 'Agente Prolu']) {
+  // Plano Prático saiu do comparativo na migration_075 (desativado; Prolu 30 não é plano)
+  confere('comparativo: sem a linha "Plano Prático"', !linha('Plano Prático'))
+  for (const r of ['Base de Conhecimento', 'Cliente Ideal', 'Agente Prolu']) {
     confere(`comparativo: "${r}" disponível no Starter`, !!linha(r) && pl.planoDaLinha(linha(r)) === 'starter')
   }
   confere('comparativo: base do escritório e painel da equipe continuam no Business',
     pl.planoDaLinha(linha('Base de conhecimento do escritório')) === 'business' && pl.planoDaLinha(linha('Painel de progresso da equipe')) === 'business')
-  confere('comparativo: grupos e linhas iguais', igual(pl.COMPARATIVO.map(g => [g.grupo, g.itens.length]), [['Comercial', 6], ['Projetos', 3], ['Método Prolu', 6], ['Escritório', 1]]))
+  confere('comparativo: grupos e linhas iguais', igual(pl.COMPARATIVO.map(g => [g.grupo, g.itens.length]), [['Comercial', 6], ['Projetos', 3], ['Método Prolu', 5], ['Escritório', 1]]))
 }
 
 // ── menu e rotas: mesma regra de papel ──
@@ -88,12 +90,15 @@ const METODO = ['ferramentas_mentoria', 'base_conhecimento']
   const menu = ler('src/components/AppLayout.jsx')
   const app = ler('src/App.jsx')
   const auth = ler('src/contexts/AuthContext.jsx')
-  for (const [rota, acesso] of [['plano-pratico', 'planoPratico'], ['cliente-ideal', 'clienteIdeal'], ['agente-prolu', 'agenteProlu']]) {
+  for (const [rota, acesso] of [['cliente-ideal', 'clienteIdeal'], ['agente-prolu', 'agenteProlu']]) {
     confere(`menu: /${rota} com o mesmo papel e recurso`, new RegExp(`to: '/${rota}'[^}]*access: '${acesso}', recurso: 'ferramentas_mentoria'`).test(menu))
     confere(`rota: /${rota} com RotaProtegida de papel`, app.includes(`<RotaProtegida temAcesso={acesso.${acesso}}><BloqueioPlano recurso="ferramentas_mentoria">`))
   }
-  confere('papéis: Plano Prático, Cliente Ideal e Agente Prolu para gestor ou superior',
-    /planoPratico:\s+isGestorOuSuperior/.test(auth) && /clienteIdeal:\s+isGestorOuSuperior/.test(auth) && /agenteProlu:\s+isGestorOuSuperior/.test(auth))
+  // Plano Prático desativado (migration_075): sem menu, rota só redireciona
+  confere('Plano Prático: sem item de menu e /plano-pratico só redireciona',
+    !menu.includes("to: '/plano-pratico'") && app.includes('<Route path="/plano-pratico" element={<Navigate to="/prolu-30" replace />} />'))
+  confere('papéis: Cliente Ideal e Agente Prolu para gestor ou superior',
+    /clienteIdeal:\s+isGestorOuSuperior/.test(auth) && /agenteProlu:\s+isGestorOuSuperior/.test(auth))
 }
 
 console.log(falhas ? `\n${falhas} de ${total} testes FALHARAM` : `OK — ${total} testes passaram`)

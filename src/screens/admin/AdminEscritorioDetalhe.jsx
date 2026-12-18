@@ -5,6 +5,7 @@ import { ConfirmarPlanoModal, AcaoContaModal } from './AdminContaAcoes.jsx'
 import { OPCOES_PLANO } from './AdminEscritoriosGestao.jsx'
 import Select from '../../components/Select.jsx'
 import { PlanoTag, StatusTag } from '../../components/PlanoTag.jsx'
+import AdminProlu30Escritorio from './AdminProlu30Escritorio.jsx'
 
 const ROLE_LABEL = { master: 'Master', gestor: 'Gestor', comum: 'Colaborador', prolu_admin: 'Prolu' }
 const ROLE_PILL = { master: 'pill-dark', gestor: 'pill-blue', comum: 'pill-gray', prolu_admin: 'pill-dark' }
@@ -85,7 +86,8 @@ export default function AdminEscritorioDetalhe({ escritorio: e, periodOpts, peri
   }, [e.id, e.plano, e.statusConta, e.exclusaoProgramadaEm])
 
   useEffect(() => {
-    function onKey(ev) { if (ev.key === 'Escape' && !trocaPlano && !acao) onClose() }
+    // modal do Prolu 30 aberto (fica dentro do detalhe): o Esc não fecha o detalhe
+    function onKey(ev) { if (ev.key === 'Escape' && !trocaPlano && !acao && !document.getElementById('gp-p30-titulo')) onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [trocaPlano, acao, onClose])
@@ -254,6 +256,9 @@ export default function AdminEscritorioDetalhe({ escritorio: e, periodOpts, peri
           </div>
 
         </section>
+
+        {/* Prolu 30: ativação por escritório (migration_075), separada do plano */}
+        <AdminProlu30Escritorio escritorio={e} />
 
         <section className="gp-secao">
           <div className="gp-secao-head">

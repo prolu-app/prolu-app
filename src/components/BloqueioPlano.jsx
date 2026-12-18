@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useConta } from '../contexts/ContaContext.jsx'
 import { RECURSOS, planoMinimo, rotuloPlano } from '../utils/planos.js'
+import { PROLU30_VITRINE } from '../content/prolu30.js'
 import './BloqueioPlano.css'
 
 const SomenteLeituraContext = createContext(false)
@@ -42,8 +43,12 @@ export default function BloqueioPlano({ recurso, children }) {
 
 // Cartão "Disponível no plano X / Fazer upgrade" — por cima da vitrine e
 // sozinho nas páginas que ainda não têm tela real (Projetos, "Em breve").
+// Painel Comercial e Indicadores ganham uma chamada secundária para o Prolu 30
+// (só para quem ainda não tem o Prolu 30 ativo); a do plano segue principal.
 export function CartaoVitrine({ recurso }) {
   const navigate = useNavigate()
+  const { prolu30Ativo } = useConta()
+  const chamaProlu30 = !prolu30Ativo && PROLU30_VITRINE.recursos.includes(recurso)
   const minimo = planoMinimo(recurso)
   const info = RECURSOS[recurso]
   return (
@@ -55,6 +60,7 @@ export function CartaoVitrine({ recurso }) {
         Fazer upgrade
       </button>
       <Link className="bp-link" to="/planos">Ver planos</Link>
+      {chamaProlu30 && <Link className="bp-link bp-link-prolu30" to="/prolu-30">{PROLU30_VITRINE.link}</Link>}
     </section>
   )
 }

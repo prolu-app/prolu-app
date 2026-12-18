@@ -1,0 +1,30 @@
+/* Apresentação do Prolu 30 (escritório sem ativação). Uma coluna, largura de
+   leitura, mobile primeiro: nada passa de 100% da largura em 375 px. */
+.p30 { max-width: 640px; margin: 0 auto; padding: 8px 0 48px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.p30-topo { background: var(--ink); color: var(--white); border-radius: var(--r-lg); padding: 28px 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; box-shadow: var(--shadow-float); }
+.p30-selo { font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--green); }
+.p30-titulo { font-family: 'Abhaya Libre', serif; font-size: 30px; line-height: 1.15; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.p30-sub { font-size: 15.5px; line-height: 1.55; color: rgba(255, 255, 255, 0.72); margin: 0; max-width: 52ch; }
+.p30-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; text-decoration: none; margin-top: 6px; }
+.p30-cta:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.p30-secao { background: var(--white); border-radius: var(--r-lg); padding: 22px 24px; box-shadow: var(--shadow-rest); }
+.p30-paragrafo { margin: 0; font-size: 16.5px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+
+/* bloco de compra: preço, próxima turma e o botão */
+.p30-compra { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.p30-preco { margin: 0; font-family: 'Abhaya Libre', serif; font-size: 32px; line-height: 1.15; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.p30-turma { margin: 0; font-size: 15px; font-weight: 500; color: var(--ink-60); overflow-wrap: anywhere; }
+.p30-compra .p30-cta { margin-top: 12px; }
+
+/* espaço reservado enquanto a vitrine carrega (sem pulo de layout) */
+.p30-reserva-cta { display: block; height: 44px; margin-top: 6px; width: 180px; max-width: 100%; }
+/* preço (37) + turma (23) + botão (12 + 44) + espaços (8) */
+.p30-reserva-compra { display: block; min-height: 124px; }
+
+@media (max-width: 480px) {
+  .p30-topo { padding: 22px 18px; }
+  .p30-titulo { font-size: 25px; }
+  .p30-secao { padding: 18px 16px; }
+  .p30-cta { width: 100%; }
+  .p30-reserva-cta { width: 100%; }
+}

@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext.jsx'
+import { useConta } from '../contexts/ContaContext.jsx'
 import { QUOTES, ANNOUNCEMENTS, FOLDERS, CRM_ROWS, PLANO_ACOES } from '../data/seed.js'
 import { supabase, supabaseReady, fetchAllRows } from '../services/supabaseClient.js'
 import { resumoFechamentos, fechamentosLocais, somarFechamentos } from '../services/fechamentos.js'
@@ -57,6 +58,10 @@ function saudacao() {
 
 export default function Inicio() {
   const { user, activeEmpresaId, isEmpresaMaster, acesso } = useAuth()
+  const { prolu30Ativo } = useConta()
+  // Prolu 30 no lugar do Plano Prático (desativado): o resumo só mostra o
+  // progresso quando o escritório tem o Prolu 30 ativo (migration_075)
+  const mostraProlu30 = !!acesso.prolu30 && prolu30Ativo
   const navigate = useNavigate()
   const [avisos, setAvisos] = useState([])
 
@@ -178,16 +183,16 @@ export default function Inicio() {
       : melhorCanal(CRM_ROWS.map((r) => ({ origem: r.__origem, fechado: r.__status === 'Fechado' })))
   )
 
-  // Plano Prático (seção Ferramentas) — fora do perfil comum, então nem busca pra ele.
+  // Prolu 30 (fora do perfil comum e só com a ativação), então nem busca sem isso.
   useEffect(() => {
-    if (!supabaseReady || !activeEmpresaId || !acesso.planoPratico) return
+    if (!supabaseReady || !activeEmpresaId || !mostraProlu30) return
     Promise.all([
-      supabase.from('plano_acoes').select('*', { count: 'exact', head: true }).eq('empresa_id', activeEmpresaId),
-      supabase.from('plano_acoes').select('*', { count: 'exact', head: true }).eq('empresa_id', activeEmpresaId).eq('status', 'done'),
+      supabase.from('prolu30_acoes').select('*', { count: 'exact', head: true }).eq('empresa_id', activeEmpresaId),
+      supabase.from('prolu30_acoes').select('*', { count: 'exact', head: true }).eq('empresa_id', activeEmpresaId).eq('status', 'done'),
     ]).then(([{ count: planoTotal }, { count: planoDone }]) => {
       setResumo((prev) => ({ ...prev, planoDone: planoDone ?? 0, planoTotal: planoTotal ?? 0 }))
     })
-  }, [activeEmpresaId, acesso.planoPratico])
+  }, [activeEmpresaId, mostraProlu30])
 
   // Faturamento e insight de canal são dados comerciais (derivados do CRM)
   // — só master/prolu_admin veem esses blocos, então nem busca pros
@@ -279,11 +284,11 @@ export default function Inicio() {
       </div>
       )}
 
-      {/* resumo — Faturamento YTD é dado comercial: só master/prolu_admin.
-          gestor vê Plano Prático + Base de Conhecimento; comum (sem a seção
-          Ferramentas) vê só Base de Conhecimento. */}
+      {/* resumo: Faturamento YTD é dado comercial (só master/prolu_admin);
+          Prolu 30 só para master/gestor com o Prolu 30 ativo; Base de
+          Conhecimento para todos. As colunas acompanham quantas métricas há. */}
       <div className="section-title">Resumo do escritório</div>
-      <div className={`pulse-card${isEmpresaMaster ? '' : acesso.planoPratico ? ' pulse-card-2' : ' pulse-card-1'}`}>
+      <div className={`pulse-card${['', ' pulse-card-1', ' pulse-card-2', ''][(isEmpresaMaster ? 1 : 0) + (mostraProlu30 ? 1 : 0) + 1]}`}>
         {isEmpresaMaster && (
           <>
             <div className="pulse-metric">
@@ -298,10 +303,10 @@ export default function Inicio() {
             <div className="pulse-divider" />
           </>
         )}
-        {acesso.planoPratico && (
+        {mostraProlu30 && (
           <>
         <div className="pulse-metric">
-          <div className="pulse-label">Plano Prático</div>
+          <div className="pulse-label">Prolu 30</div>
           <div className="pulse-val">
             {resumo.planoTotal > 0 ? `${Math.round((resumo.planoDone / resumo.planoTotal) * 100)}%` : '—'}
           </div>
@@ -351,7 +356,7 @@ export default function Inicio() {
             </div>
             <div className="tile-body">
               <div className="tile-title">Gestão Comercial</div>
-              <div className="tile-sub">CRM, dashboard, plano prático, cliente ideal e indicadores num só lugar.</div>
+              <div className="tile-sub">CRM, dashboard, cliente ideal e indicadores num só lugar.</div>
               <div className="tile-meta-row">
                 <span className="tile-progress-pct">{crmLabel ?? '—'}</span>
               </div>

@@ -1,0 +1,113 @@
+/* Lista de ações (Prolu 30). Cópia do CSS do Plano Prático
+   (src/desativado/plano-pratico/PlanoPratico.css), com tudo dentro de
+   .lista-acoes e alvos de toque de 44 px. */
+.lista-acoes h1.page-title { margin: 0; }
+.lista-acoes .progress-card { background: var(--ink); border-radius: var(--r-lg); padding: 24px 28px; margin: 22px 0 24px; box-shadow: var(--shadow-float); color: var(--white); display: flex; align-items: center; gap: 24px; }
+.lista-acoes .progress-ring { flex-shrink: 0; }
+.lista-acoes .progress-text { flex: 1; }
+.lista-acoes .progress-label { font-family: 'Montserrat', sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: rgba(255, 255, 255, 0.45); }
+.lista-acoes .progress-value { font-family: 'Abhaya Libre', serif; font-size: 26px; font-weight: 600; margin-top: 5px; }
+.lista-acoes .progress-value span { color: var(--green); }
+.lista-acoes .progress-sub { font-size: 13px; color: rgba(255, 255, 255, 0.5); margin-top: 5px; }
+
+.lista-acoes .toolbar { display: flex; align-items: flex-start; gap: 10px 16px; margin-bottom: 20px; }
+.lista-acoes .toolbar .plano-new-btn { flex-shrink: 0; }
+/* tags quebram em várias linhas (antes: rolagem horizontal escondida, que
+   cortava as tags e deixava "Nova tag" por cima da última) */
+.lista-acoes .tags-wrap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; min-width: 0; }
+.lista-acoes .tag-chip-grupo { padding: 0; gap: 0; }
+.lista-acoes .tag-chip-main {
+  display: inline-flex; align-items: center; gap: 7px; border: none; background: none; color: inherit;
+  font: inherit; cursor: pointer; padding: 8px 4px 8px 16px; border-radius: 99px 0 0 99px;
+}
+.lista-acoes .tag-chip-del {
+  display: inline-flex; align-items: center; justify-content: center; border: none; background: none; color: inherit;
+  cursor: pointer; padding: 0 12px 0 6px; align-self: stretch; border-radius: 0 99px 99px 0; opacity: 0.55; transition: opacity 0.15s;
+}
+.lista-acoes .tag-chip-del:hover, .lista-acoes .tag-chip-del:focus-visible { opacity: 1; }
+.lista-acoes .tag-chip-del svg { width: 11px; height: 11px; stroke: currentColor; stroke-width: 2.6; fill: none; }
+.lista-acoes .tag-chip-main:focus-visible, .lista-acoes .tag-chip-del:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+.lista-acoes .pp-confirma-texto { color: var(--ink-60); font-size: 14px; line-height: 1.55; margin: -6px 0 4px; }
+.lista-acoes .tag-chip { display: inline-flex; align-items: center; gap: 7px; border-radius: 99px; padding: 8px 16px; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: box-shadow 0.15s, background 0.15s; flex-shrink: 0; border: none; }
+.lista-acoes .tag-chip.inactive { background: rgba(255, 255, 255, 0.7); color: var(--ink-60); box-shadow: 0 1px 3px rgba(18, 18, 16, 0.05); }
+.lista-acoes .tag-chip.inactive:hover { background: var(--white); box-shadow: var(--shadow-rest); color: var(--ink); }
+.lista-acoes .tag-chip.active { background: var(--ink); color: var(--white); box-shadow: 0 4px 14px rgba(18, 18, 16, 0.25); }
+.lista-acoes .tag-chip .tag-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.lista-acoes .tag-chip .tag-count { font-size: 11px; font-weight: 600; background: rgba(255, 255, 255, 0.18); border-radius: 99px; padding: 1px 7px; min-width: 22px; text-align: center; }
+.lista-acoes .tag-chip.inactive .tag-count { background: rgba(18, 18, 16, 0.07); color: var(--ink-40); }
+.lista-acoes .btn-new-tag { display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; padding: 8px 14px; font-size: 13px; color: var(--ink-40); background: none; border: none; cursor: pointer; transition: color 0.15s; white-space: nowrap; flex-shrink: 0; }
+.lista-acoes .btn-new-tag:hover { color: var(--ink); }
+.lista-acoes .btn-new-tag svg { width: 13px; height: 13px; stroke: currentColor; stroke-width: 2.4; fill: none; }
+
+.lista-acoes .filter-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+.lista-acoes .status-filter { display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; padding: 7px 14px; font-size: 12.5px; cursor: pointer; background: rgba(255, 255, 255, 0.6); color: var(--ink-60); box-shadow: 0 1px 3px rgba(18, 18, 16, 0.04); transition: background 0.15s, box-shadow 0.15s; border: none; }
+.lista-acoes .status-filter:hover { background: var(--white); box-shadow: var(--shadow-rest); }
+.lista-acoes .status-filter.active { background: var(--white); color: var(--ink); font-weight: 500; box-shadow: var(--shadow-rest); }
+.lista-acoes .status-filter .dot { width: 7px; height: 7px; border-radius: 50%; }
+.lista-acoes .filter-count { font-size: 12.5px; color: var(--ink-40); margin-left: auto; }
+.lista-acoes .filter-count strong { color: var(--ink-60); font-weight: 500; }
+
+.lista-acoes .action-list { display: flex; flex-direction: column; gap: 8px; }
+.lista-acoes .action-card { background: var(--white); border-radius: var(--r-md); padding: 15px 18px; box-shadow: var(--shadow-rest); display: flex; align-items: flex-start; gap: 14px; transition: box-shadow 0.2s, opacity 0.2s; animation: cardIn 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+@keyframes cardIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.lista-acoes .action-card:hover { box-shadow: var(--shadow-float); }
+.lista-acoes .action-card.done { opacity: 0.55; }
+.lista-acoes .checkbox { width: 24px; height: 24px; border-radius: 8px; background: var(--gray-soft); flex-shrink: 0; margin-top: 2px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.15s, transform 0.1s; }
+.lista-acoes .checkbox:active { transform: scale(0.88); }
+.lista-acoes .checkbox svg { width: 14px; height: 14px; stroke: var(--white); stroke-width: 3; fill: none; opacity: 0; transform: scale(0.5); transition: opacity 0.15s, transform 0.15s; }
+.lista-acoes .checkbox.checked { background: var(--green-deep); }
+.lista-acoes .checkbox.checked svg { opacity: 1; transform: scale(1); }
+.lista-acoes .action-body { flex: 1; min-width: 0; }
+.lista-acoes .action-text { font-size: 14.5px; font-weight: 500; line-height: 1.45; outline: none; border-radius: 6px; padding: 1px 4px; margin: -1px -4px; }
+.lista-acoes .action-text:focus { background: #fafaf6; box-shadow: 0 0 0 2px var(--green); }
+.lista-acoes .action-text:empty::before { content: attr(data-ph); color: var(--ink-40); }
+.lista-acoes .action-card.done .action-text { text-decoration: line-through; color: var(--ink-40); }
+.lista-acoes .action-meta { display: flex; align-items: center; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+.lista-acoes .sp-click { cursor: pointer; }
+.lista-acoes .tag-pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 3px 10px; font-size: 11px; font-weight: 500; background: rgba(18, 18, 16, 0.05); color: var(--ink-60); }
+.lista-acoes .tag-pill .d { width: 5px; height: 5px; border-radius: 50%; }
+.lista-acoes .resp-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-40); }
+.lista-acoes .resp-avatar { width: 18px; height: 18px; border-radius: 50%; background: var(--gray-soft); color: var(--ink-60); font-size: 9.5px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.lista-acoes .action-del { width: 28px; height: 28px; border-radius: 8px; border: none; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--ink-40); flex-shrink: 0; margin-top: 1px; opacity: 0; transition: opacity 0.15s, background 0.15s, color 0.15s; }
+.lista-acoes .action-card:hover .action-del { opacity: 1; }
+.lista-acoes .action-del:hover { background: var(--red-soft); color: var(--red); }
+.lista-acoes .action-del svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.8; fill: none; }
+
+.lista-acoes .empty-state { text-align: center; padding: 48px 24px; color: var(--ink-40); }
+.lista-acoes .empty-state p { font-size: 14px; margin-top: 8px; }
+
+.lista-acoes .status-menu { position: fixed; background: var(--white); border-radius: var(--r-md); box-shadow: var(--shadow-pop); padding: 8px; z-index: 80; min-width: 190px; animation: menuIn 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+@keyframes menuIn { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+.lista-acoes .menu-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border-radius: 9px; cursor: pointer; border: none; background: none; font-family: inherit; font-size: 13px; text-align: left; transition: background 0.12s; }
+.lista-acoes .menu-item:hover { background: #f6f6f2; }
+
+.lista-acoes .color-picks { display: flex; gap: 8px; flex-wrap: wrap; }
+.lista-acoes .color-pick { width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; transition: transform 0.1s, border-color 0.15s; }
+.lista-acoes .color-pick:hover { transform: scale(1.15); }
+.lista-acoes .color-pick.selected { border-color: var(--ink); }
+
+@media (max-width: 860px) {
+  .lista-acoes .progress-card { padding: 18px 20px; gap: 16px; }
+  .lista-acoes .progress-value { font-size: 22px; }
+  .lista-acoes .plano-new-btn { display: none; }
+  .lista-acoes .fab { display: flex; }
+  .lista-acoes .action-del { opacity: 1; }
+}
+
+/* alvos de 44 px: o quadradinho continua com 24 px, o botão em volta tem 44 */
+.lista-acoes .la-check { width: 44px; height: 44px; margin: -10px -6px -10px -10px; padding: 0; border: none; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 12px; }
+.lista-acoes .la-check .checkbox { margin-top: 0; }
+.lista-acoes .la-check:focus-visible { outline: 2px solid var(--green-deep); outline-offset: -4px; }
+.lista-acoes .la-status { border: none; background: none; padding: 12px 0; margin: -12px 0; font: inherit; cursor: pointer; border-radius: 99px; }
+.lista-acoes .la-status:focus-visible { outline: 2px solid var(--green-deep); outline-offset: -8px; }
+.lista-acoes .action-del { width: 44px; height: 44px; margin: -8px -10px -8px 0; }
+.lista-acoes .action-del:focus-visible { opacity: 1; outline: 2px solid var(--green-deep); outline-offset: -6px; }
+.lista-acoes .tag-chip, .lista-acoes .status-filter, .lista-acoes .btn-new-tag { min-height: 44px; }
+.lista-acoes .tag-chip-grupo { min-height: 44px; }
+.lista-acoes .tag-chip-del { min-width: 36px; }
+.lista-acoes .tag-chip:focus-visible, .lista-acoes .status-filter:focus-visible, .lista-acoes .btn-new-tag:focus-visible { outline: 2px solid var(--green-deep); outline-offset: 2px; }
+.lista-acoes .menu-item { min-height: 44px; }
+.lista-acoes .menu-item:focus-visible { outline: 2px solid var(--green-deep); outline-offset: -2px; }
+.lista-acoes .color-pick { width: 44px; height: 44px; padding: 0; }
+.lista-acoes .color-pick:focus-visible { outline: 2px solid var(--green-deep); outline-offset: 2px; }
+@media (hover: none) { .lista-acoes .action-del { opacity: 1; } }

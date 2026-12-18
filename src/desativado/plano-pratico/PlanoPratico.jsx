@@ -1,11 +1,19 @@
+// ════════════════════════════════════════════════════════════════
+// DESATIVADO desde a migration_075 (substituído pelo Prolu 30).
+// Cópia de segurança: este arquivo NÃO é importado por nenhuma tela, não tem
+// rota nem item de menu. Era src/screens/PlanoPratico.jsx (rota /plano-pratico, que hoje redireciona para /prolu-30).
+// As tabelas, policies e dados do Plano Prático continuam no banco, intactos.
+// Para reativar: voltar este arquivo para src/screens/, tirar um "../" dos
+// imports e recriar rota e item de menu.
+// ════════════════════════════════════════════════════════════════
 import { useState, useRef, useEffect } from 'react'
-import { useToast } from '../contexts/ToastContext.jsx'
-import { useAuth } from '../contexts/AuthContext.jsx'
-import { supabase, supabaseReady } from '../services/supabaseClient.js'
-import { PLANO_TAGS, PLANO_ACOES } from '../data/seed.js'
-import { IconPlus, IconCheck, IconGrip, IconTrash, IconClose } from '../components/Icons.jsx'
-import { DatePicker } from '../components/DatePicker.jsx'
-import { TAG_COLORS, STATUS_ACAO as STATUS } from '../utils/planoPratico.js'
+import { useToast } from '../../contexts/ToastContext.jsx'
+import { useAuth } from '../../contexts/AuthContext.jsx'
+import { supabase, supabaseReady } from '../../services/supabaseClient.js'
+import { PLANO_TAGS, PLANO_ACOES } from '../../data/seed.js'
+import { IconPlus, IconCheck, IconGrip, IconTrash, IconClose } from '../../components/Icons.jsx'
+import { DatePicker } from '../../components/DatePicker.jsx'
+import { TAG_COLORS, STATUS_ACAO as STATUS } from '../../utils/planoPratico.js'
 import './PlanoPratico.css'
 
 function parseTag(row) {

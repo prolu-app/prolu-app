@@ -10,9 +10,15 @@ const ContaContext = createContext(null)
 // responde mesmo com a conta suspensa. Para o prolu_admin "dentro" de um
 // escritório, vem da própria linha de empresas: ele vê o app como aquele
 // escritório veria, inclusive as vitrines.
+//
+// prolu30Ativo (migration_075): o Prolu 30 é uma ativação por escritório, não
+// plano. Vem de conta_atual().prolu30_ativo; para o prolu_admin "dentro" de um
+// escritório, da linha de empresa_prolu30 daquele escritório (nunca forçado:
+// ele vê o que o escritório vê). Qualquer erro nessa leitura = false, sem
+// afetar o plano.
 export function ContaProvider({ children }) {
   const { user, impersonatedEmpresaId } = useAuth()
-  const [conta, setConta] = useState(null) // { empresaId, nome, plano, statusConta }
+  const [conta, setConta] = useState(null) // { empresaId, nome, plano, statusConta, prolu30Ativo }
   const [chaveCarregada, setChaveCarregada] = useState(null)
   const [versao, setVersao] = useState(0)
 
@@ -26,7 +32,7 @@ export function ContaProvider({ children }) {
   useEffect(() => {
     if (!temCadastro) { setConta(null); setChaveCarregada(null); return }
     if (!supabaseReady) {
-      setConta({ empresaId: null, nome: user.empresa, plano: 'consultoria', statusConta: 'ativa' })
+      setConta({ empresaId: null, nome: user.empresa, plano: 'consultoria', statusConta: 'ativa', prolu30Ativo: true })
       setChaveCarregada(chave)
       return
     }
@@ -35,10 +41,15 @@ export function ContaProvider({ children }) {
     const consulta = impersonatedEmpresaId
       ? supabase.from('empresas').select('empresa_id:id, nome, plano, status_conta').eq('id', impersonatedEmpresaId).maybeSingle()
       : supabase.rpc('conta_atual').maybeSingle()
-    consulta.then(({ data, error }) => {
+    const consultaProlu30 = impersonatedEmpresaId
+      ? supabase.from('empresa_prolu30').select('ativo').eq('empresa_id', impersonatedEmpresaId).maybeSingle()
+      : Promise.resolve(null)
+    Promise.all([consulta, consultaProlu30]).then(([{ data, error }, p30]) => {
       if (!vivo) return
       if (error) console.error('[conta] Erro ao carregar plano da conta:', error)
-      setConta(data ? { empresaId: data.empresa_id, nome: data.nome, plano: data.plano, statusConta: data.status_conta } : null)
+      if (p30?.error) console.error('[conta] Erro ao ler o Prolu 30:', p30.error)
+      const prolu30Ativo = impersonatedEmpresaId ? p30?.data?.ativo === true : data?.prolu30_ativo === true
+      setConta(data ? { empresaId: data.empresa_id, nome: data.nome, plano: data.plano, statusConta: data.status_conta, prolu30Ativo } : null)
       setChaveCarregada(chave)
     })
     return () => { vivo = false }
@@ -61,6 +72,7 @@ export function ContaProvider({ children }) {
     statusConta: conta?.statusConta || null,
     contaAtiva: !conta || conta.statusConta === 'ativa',
     planoLibera,
+    prolu30Ativo: conta?.prolu30Ativo === true,
     recarregar,
   }
 

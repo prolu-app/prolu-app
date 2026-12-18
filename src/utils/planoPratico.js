@@ -1,7 +1,8 @@
-// Plano Prático: valores compartilhados entre a tela do escritório
-// (PlanoPratico.jsx) e o modelo do prolu_admin (admin/AdminPlanoPraticoPadrao.jsx).
+// Cores de tag e status das listas de ações: usados pelo Prolu 30
+// (components/listaAcoes/ListaAcoes.jsx e admin/AdminProlu30Tarefas.jsx) e pelo
+// backup do Plano Prático (src/desativado/plano-pratico/), desativado na migration_075.
 // O CONTEÚDO padrão (tags e ações) não fica aqui: vive no banco
-// (plano_modelo_tags / plano_modelo_acoes, migration_049).
+// (prolu30_modelo_* na migration_075; plano_modelo_* na 049, do Plano Prático).
 
 export const TAG_COLORS = ['#CBE921', '#FF6B2B', '#3a6ea5', '#8050a0', '#e05454', '#4CAF82', '#e5a020', '#5f5f58']
 

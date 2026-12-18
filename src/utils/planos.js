@@ -190,7 +190,7 @@ export const COMPARATIVO = [
       { rotulo: 'Base de Conhecimento', recurso: 'base_conhecimento' },
       { rotulo: 'Base de conhecimento do escritório', recurso: 'base_propria' },
       { rotulo: 'Painel de progresso da equipe', recurso: 'kb_painel' },
-      { rotulo: 'Plano Prático', recurso: 'ferramentas_mentoria' },
+      // 'Plano Prático' saiu (desativado na migration_075; o Prolu 30 não é plano)
       { rotulo: 'Cliente Ideal', recurso: 'ferramentas_mentoria' },
       { rotulo: 'Agente Prolu', recurso: 'ferramentas_mentoria' },
     ],

@@ -51,7 +51,8 @@ const NAV_SECTIONS = [
     label: 'Método Prolu',
     items: [
       { to: '/base-conhecimento', label: 'Base de Conhecimento', Icon: IconBase, access: 'baseConhecimento' },
-      { to: '/plano-pratico', label: 'Plano Prático', Icon: IconPlano, access: 'planoPratico', recurso: 'ferramentas_mentoria' },
+      // Prolu 30 no lugar do Plano Prático (desativado): ativação por escritório, sem recurso de plano
+      { to: '/prolu-30', label: 'Prolu 30', Icon: IconPlano, access: 'prolu30' },
       { to: '/cliente-ideal', label: 'Cliente Ideal', Icon: IconCliente, access: 'clienteIdeal', recurso: 'ferramentas_mentoria' },
       { to: '/agente-prolu', label: 'Agente Prolu', Icon: IconAgente, access: 'agenteProlu', recurso: 'ferramentas_mentoria' },
     ],
@@ -74,7 +75,8 @@ const ADMIN_NAV = [
   { to: '/admin/cursos', label: 'Cursos', Icon: IconVideo },
   { to: '/admin/modelos-precificacao', label: 'Modelos de precificação', Icon: IconMoney },
   { to: '/admin/modelos-formulario', label: 'Modelos de formulário', Icon: IconFormulario },
-  { to: '/admin/plano-pratico-padrao', label: 'Plano Prático padrão', Icon: IconPlano },
+  { to: '/admin/prolu30-tarefas', label: 'Tarefas do Prolu 30', Icon: IconPlano },
+  { to: '/admin/prolu30-vitrine', label: 'Vitrine do Prolu 30', Icon: IconLayoutTemplate },
   { to: '/avisos', label: 'Avisos', Icon: IconBell },
   { to: '/agente-prolu', label: 'Agente Prolu', Icon: IconAgente },
 ]

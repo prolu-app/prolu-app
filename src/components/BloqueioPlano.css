@@ -86,6 +86,9 @@
   text-underline-offset: 3px;
 }
 .bp-link:hover { color: var(--ink); }
+/* chamada secundária do Prolu 30 (Painel Comercial e Indicadores) */
+.bp-link-prolu30 { margin-top: 4px; min-height: 44px; display: inline-flex; align-items: center; font-weight: 500; color: var(--ink); }
+.bp-link:focus-visible { outline: 2px solid var(--green-deep); outline-offset: 3px; border-radius: 4px; }
 
 /* aviso pontual ao lado de um botão bloqueado */
 .bp-aviso {

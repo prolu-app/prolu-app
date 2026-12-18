@@ -8,12 +8,15 @@ import Select from '../../components/Select.jsx'
 import { IconPlus, IconTrash, IconChevronDown } from '../../components/Icons.jsx'
 import { FmConfirmar } from '../Formularios.jsx'
 import { TAG_COLORS, STATUS_ACAO } from '../../utils/planoPratico.js'
-import './AdminPlanoPraticoPadrao.css'
+import { PROLU30_ADMIN as T } from '../../content/prolu30.js'
+import './AdminProlu30Tarefas.css'
 
-// Plano Prático padrão (Passo 3A): o modelo que cada escritório NOVO recebe
-// como cópia na criação (migration_049). Editar aqui nunca muda escritórios
-// existentes. Tudo fica na tela até "Salvar", que grava o modelo inteiro numa
-// transação (admin_salvar_plano_modelo).
+// Tarefas do Prolu 30 (migration_075): o modelo que cada escritório recebe
+// como cópia quando o Prolu 30 é ATIVADO para ele (uma vez só). Editar aqui
+// nunca muda o que um escritório já recebeu. Tudo fica na tela até "Salvar",
+// que grava o modelo inteiro numa transação (admin_salvar_prolu30_modelo).
+// Cópia da tela do "Plano Prático padrão" (src/desativado/plano-pratico/),
+// que fica intacta como backup.
 
 let seq = 0
 const novaChave = () => `novo-${Date.now()}-${++seq}`
@@ -41,7 +44,7 @@ function payload(tags, acoes) {
   }
 }
 
-export default function AdminPlanoPraticoPadrao() {
+export default function AdminProlu30Tarefas() {
   const { isProluAdmin } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
@@ -65,9 +68,9 @@ export default function AdminPlanoPraticoPadrao() {
     if (!supabaseReady) { setCarregando(false); return }
     setCarregando(true)
     setErro(false)
-    const { data, error } = await supabase.rpc('admin_plano_modelo')
+    const { data, error } = await supabase.rpc('admin_prolu30_modelo')
     if (error || !data) {
-      console.error('[admin] plano modelo', error)
+      console.error('[admin] prolu 30 modelo', error)
       setErro(true)
       setCarregando(false)
       return
@@ -86,13 +89,13 @@ export default function AdminPlanoPraticoPadrao() {
     if (tags.some(t => !t.nome.trim())) { toast('Toda tag precisa de um nome'); return false }
     setSalvando(true)
     const p = payload(tags, acoes)
-    const { error } = await supabase.rpc('admin_salvar_plano_modelo', { p_tags: p.tags, p_acoes: p.acoes })
+    const { error } = await supabase.rpc('admin_salvar_prolu30_modelo', { p_tags: p.tags, p_acoes: p.acoes })
     setSalvando(false)
     if (error) {
       toast(['42501', '22023'].includes(error.code) && error.message ? error.message : 'Não foi possível salvar o modelo')
       return false
     }
-    toast('Plano Prático padrão salvo')
+    toast(T.tarefasSalvo)
     await carregar()
     return true
   }
@@ -177,8 +180,8 @@ export default function AdminPlanoPraticoPadrao() {
   return (
     <PageContainer>
       <PageHeader
-        titulo="Plano Prático padrão"
-        descricao="Tags e ações que cada escritório novo recebe no Plano Prático."
+        titulo={T.tarefasTitulo}
+        descricao={T.tarefasDescricao}
         acoes={(
           <button className="btn-primary" onClick={salvar} disabled={!alterado || salvando}>
             {salvando ? 'Salvando…' : alterado ? 'Salvar' : 'Salvo'}
@@ -187,13 +190,13 @@ export default function AdminPlanoPraticoPadrao() {
       />
 
       <p className="ppp-aviso" role="note">
-        As alterações valem apenas para escritórios criados a partir de agora. Escritórios existentes não são alterados.
+        {T.tarefasAviso}
       </p>
 
       {!carregando && !erro && (
         <p className="ppp-meta">
-          {meta.escritorios != null && <>{meta.escritorios} {meta.escritorios === 1 ? 'escritório cadastrado' : 'escritórios cadastrados'} · </>}
-          {ultimaEdicao ? <>Última edição do modelo: {ultimaEdicao}{meta.salvoPor ? ` por ${meta.salvoPor}` : ''}</> : 'Modelo ainda não editado (conteúdo padrão original)'}
+          {meta.escritorios != null && <>{T.tarefasEscritorios(meta.escritorios)} · </>}
+          {ultimaEdicao ? <>Última edição do modelo: {ultimaEdicao}{meta.salvoPor ? ` por ${meta.salvoPor}` : ''}</> : 'Tarefas ainda não editadas'}
           {alterado && <span className="ppp-pendente"> · Alterações não salvas</span>}
         </p>
       )}
@@ -201,7 +204,7 @@ export default function AdminPlanoPraticoPadrao() {
       {carregando ? (
         <p className="ppp-vazio">Carregando…</p>
       ) : erro ? (
-        <p className="ppp-vazio">Não foi possível carregar o modelo. Confira se a migration 049 foi rodada e recarregue a página.</p>
+        <p className="ppp-vazio">{T.tarefasErro}</p>
       ) : (
         <>
           {/* ── tags ── */}
@@ -245,7 +248,7 @@ export default function AdminPlanoPraticoPadrao() {
               <button className="ppp-add" onClick={novaAcao}><IconPlus /> Nova ação</button>
             </div>
             <div className="card ppp-lista">
-              {acoes.length === 0 && <p className="ppp-vazio-inline">Nenhuma ação. Escritórios novos começam com o Plano Prático vazio.</p>}
+              {acoes.length === 0 && <p className="ppp-vazio-inline">{T.tarefasVazio}</p>}
               {acoes.map((a, i) => (
                 <div className="ppp-linha ppp-linha-acao" key={a.chave}>
                   <OrdemBotoes i={i} total={acoes.length} rotulo={`ação ${i + 1}`} onMover={d => setAcoes(prev => mover(prev, i, d))} />
@@ -283,7 +286,7 @@ export default function AdminPlanoPraticoPadrao() {
             ? (usoDaTag(excluir.chave)
               ? `${usoDaTag(excluir.chave)} ${usoDaTag(excluir.chave) === 1 ? 'ação usa' : 'ações usam'} esta tag e ${usoDaTag(excluir.chave) === 1 ? 'fica' : 'ficam'} no modelo sem tag. Só vale depois de salvar.`
               : 'Nenhuma ação usa esta tag. Só vale depois de salvar.')
-            : 'A ação sai do modelo. Só vale depois de salvar; escritórios existentes não mudam.'}
+            : 'A ação sai do modelo. Só vale depois de salvar. Escritórios que já receberam as tarefas não mudam.'}
           rotulo="Excluir" perigo
           onConfirmar={confirmarExclusao} onCancelar={() => setExcluir(null)}
         />
@@ -293,7 +296,7 @@ export default function AdminPlanoPraticoPadrao() {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) setSaida(null) }}>
           <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="ppp-sair-titulo" aria-describedby="ppp-sair-texto">
             <div className="modal-title" id="ppp-sair-titulo">Sair sem salvar?</div>
-            <p className="fm-confirmar-texto" id="ppp-sair-texto">Você tem alterações no Plano Prático padrão que ainda não foram salvas.</p>
+            <p className="fm-confirmar-texto" id="ppp-sair-texto">{T.tarefasSairTexto}</p>
             <div className="modal-actions">
               <button className="btn-cancel" onClick={() => setSaida(null)} disabled={salvando} autoFocus>Continuar editando</button>
               <button className="btn-danger" onClick={() => { const d = saida; setSaida(null); navigate(d) }} disabled={salvando}>Sair sem salvar</button>

@@ -34,7 +34,8 @@ const Formularios = lazy(() => import('./screens/Formularios.jsx'))
 const FormularioEditor = lazy(() => import('./screens/FormularioEditor.jsx'))
 const MinhaPagina = lazy(() => import('./screens/MinhaPagina.jsx'))
 const Dashboard = lazy(() => import('./screens/Dashboard.jsx'))
-const PlanoPratico = lazy(() => import('./screens/PlanoPratico.jsx'))
+// Plano Prático: desativado (backup em src/desativado/plano-pratico/); /plano-pratico redireciona
+const Prolu30 = lazy(() => import('./screens/Prolu30.jsx'))
 const ClienteIdeal = lazy(() => import('./screens/ClienteIdeal.jsx'))
 const Indicadores = lazy(() => import('./screens/Indicadores.jsx'))
 const AgentePrl = lazy(() => import('./screens/AgentePrl.jsx'))
@@ -44,7 +45,8 @@ const AdminInicio = lazy(() => import('./screens/admin/AdminInicio.jsx'))
 const AdminEscritorios = lazy(() => import('./screens/admin/AdminEscritorios.jsx'))
 const AdminModelosPrecificacao = lazy(() => import('./screens/admin/AdminModelosPrecificacao.jsx'))
 const AdminModelosFormulario = lazy(() => import('./screens/admin/AdminModelosFormulario.jsx'))
-const AdminPlanoPraticoPadrao = lazy(() => import('./screens/admin/AdminPlanoPraticoPadrao.jsx'))
+const AdminProlu30Tarefas = lazy(() => import('./screens/admin/AdminProlu30Tarefas.jsx'))
+const AdminProlu30Vitrine = lazy(() => import('./screens/admin/AdminProlu30Vitrine.jsx'))
 const AdminCursos = lazy(() => import('./screens/admin/AdminCursos.jsx'))
 const Planos = lazy(() => import('./screens/Planos.jsx'))
 const Projetos = lazy(() => import('./screens/Projetos.jsx'))
@@ -217,7 +219,10 @@ export default function App() {
         <Route path="/formularios/:id" element={<RotaProtegida temAcesso={acesso.formularios}><FormularioEditor /></RotaProtegida>} />
         <Route path="/minha-pagina" element={<RotaProtegida temAcesso={acesso.minhaPagina}><MinhaPagina /></RotaProtegida>} />
         <Route path="/dashboard" element={<RotaProtegida temAcesso={acesso.dashboard}><BloqueioPlano recurso="painel_comercial"><Dashboard /></BloqueioPlano></RotaProtegida>} />
-        <Route path="/plano-pratico" element={<RotaProtegida temAcesso={acesso.planoPratico}><BloqueioPlano recurso="ferramentas_mentoria"><PlanoPratico /></BloqueioPlano></RotaProtegida>} />
+        {/* Prolu 30: ativação por escritório (não é plano, sem BloqueioPlano); sem ativação, a tela mostra a apresentação */}
+        <Route path="/prolu-30" element={<RotaProtegida temAcesso={acesso.prolu30}><Prolu30 /></RotaProtegida>} />
+        {/* Plano Prático desativado (migration_075): o endereço antigo leva ao Prolu 30 */}
+        <Route path="/plano-pratico" element={<Navigate to="/prolu-30" replace />} />
         <Route path="/cliente-ideal" element={<RotaProtegida temAcesso={acesso.clienteIdeal}><BloqueioPlano recurso="ferramentas_mentoria"><ClienteIdeal /></BloqueioPlano></RotaProtegida>} />
         <Route path="/indicadores" element={<RotaProtegida temAcesso={acesso.indicadores}><BloqueioPlano recurso="indicadores"><Indicadores /></BloqueioPlano></RotaProtegida>} />
         <Route path="/agente-prolu" element={<RotaProtegida temAcesso={acesso.agenteProlu}><BloqueioPlano recurso="ferramentas_mentoria"><AgentePrl /></BloqueioPlano></RotaProtegida>} />
@@ -236,7 +241,10 @@ export default function App() {
         <Route path="/admin/escritorios" element={<AdminEscritorios />} />
         <Route path="/admin/modelos-precificacao" element={<AdminModelosPrecificacao />} />
         <Route path="/admin/modelos-formulario" element={<AdminModelosFormulario />} />
-        <Route path="/admin/plano-pratico-padrao" element={<AdminPlanoPraticoPadrao />} />
+        <Route path="/admin/prolu30-tarefas" element={<AdminProlu30Tarefas />} />
+        <Route path="/admin/prolu30-vitrine" element={<AdminProlu30Vitrine />} />
+        {/* "Plano Prático padrão" desativado: o endereço antigo leva às Tarefas do Prolu 30 */}
+        <Route path="/admin/plano-pratico-padrao" element={<Navigate to="/admin/prolu30-tarefas" replace />} />
         <Route path="/admin/cursos" element={<AdminCursos />} />
       </Route>
     </Routes>

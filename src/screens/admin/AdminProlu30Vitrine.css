@@ -1,0 +1,23 @@
+/* Admin → Vitrine do Prolu 30. Prefixo p30v-. Uma coluna no celular; formulário
+   e prévia lado a lado a partir de 860 px. */
+.p30v { display: grid; gap: 16px; align-items: start; min-width: 0; }
+@media (min-width: 860px) { .p30v { grid-template-columns: minmax(0, 1fr) 280px; } }
+.p30v-form { padding: 20px; min-width: 0; }
+.p30v-form .modal-input { min-height: 44px; }
+.p30v-ajuda { margin: 6px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-60); }
+.p30v-erro { color: var(--red); font-weight: 600; }
+.p30v-meta { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-60); }
+.p30v-meta:empty { display: none; }
+.p30v-pendente { color: var(--orange-ink, var(--ink)); font-weight: 600; }
+.p30v-vazio { color: var(--ink-60); font-size: 14px; }
+
+.p30v-previa-titulo { margin: 0 0 8px; }
+.p30v-previa-cartao {
+  background: var(--white); border-radius: var(--r-lg); box-shadow: var(--shadow-rest); padding: 18px 16px;
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; min-width: 0;
+}
+.p30v-previa-preco { margin: 0; font-family: 'Abhaya Libre', serif; font-size: 26px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.p30v-previa-turma { margin: 0; font-size: 14px; font-weight: 500; color: var(--ink-60); overflow-wrap: anywhere; }
+.p30v-previa-vazio { margin: 0; font-size: 13px; color: var(--ink-40); font-style: italic; }
+.p30v-previa-botao { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-60); }
+.p30v-sair-texto { color: var(--ink-60); font-size: 14px; line-height: 1.55; margin: -6px 0 18px; }

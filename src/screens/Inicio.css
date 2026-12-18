@@ -99,11 +99,10 @@
   padding: 22px 26px; margin-bottom: 16px; box-shadow: var(--shadow-rest);
   display: grid; grid-template-columns: 1fr 1px 1fr 1px 1fr; gap: 0;
 }
-/* gestor/comum não veem Faturamento YTD — só 2 métricas (Plano Prático +
-   Base de Conhecimento) sobram, divididas igualmente em vez de deixar
-   espaço vazio onde o Faturamento estaria. */
+/* 2 métricas (sem Faturamento ou sem Prolu 30): divididas igualmente em vez
+   de deixar espaço vazio. */
 .pulse-card-2 { grid-template-columns: 1fr 1px 1fr; }
-/* comum: sem Faturamento nem Plano Prático — só Base de Conhecimento. */
+/* só Base de Conhecimento (comum, ou gestor sem Prolu 30). */
 .pulse-card-1,
 .pulse-card.pulse-card-1 { grid-template-columns: 1fr; }
 .pulse-divider { background: var(--ink-divider); }

@@ -284,7 +284,10 @@ export function AuthProvider({ children }) {
     dashboard:        isEmpresaMaster,
     indicadores:      isEmpresaMaster,
     // seção Ferramentas inteira fica fora do perfil comum
+    // Plano Prático DESATIVADO (sem menu nem rota desde a migration_075);
+    // a chave fica para o código de backup em src/desativado/plano-pratico/
     planoPratico:     isGestorOuSuperior,
+    prolu30:          isGestorOuSuperior, // mesmo papel do Plano Prático; a ativação é por escritório
     clienteIdeal:     isGestorOuSuperior,
     agenteProlu:      isGestorOuSuperior,
     baseConhecimento: true, // todos podem ver
