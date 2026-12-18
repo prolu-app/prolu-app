@@ -20,10 +20,14 @@ export const NIVEL_ROTULO = { 1: 'Etapa', 2: 'Tarefa', 3: 'Subtarefa' }
 export const NIVEL_MAX = 3
 
 // Hoje no fuso do escritório (o banco usa America/Sao_Paulo), como 'AAAA-MM-DD'
+// formatToParts, e não format('en-CA'): alguns navegadores antigos (tablets,
+// WebViews) formatam en-CA como 12/18/2026, e o resto do app espera AAAA-MM-DD.
 export function hojeSP(agora = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', {
+  const partes = {}
+  for (const p of new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(agora)
+  }).formatToParts(agora)) partes[p.type] = p.value
+  return `${String(partes.year).padStart(4, '0')}-${partes.month}-${partes.day}`
 }
 
 // 'AAAA-MM-DD' → 'DD/MM/AAAA'
